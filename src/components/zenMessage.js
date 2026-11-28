@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
+import { APP_VERSION } from "../utils/appVersion";
 
 const ZenMessage = ({ animationClass = "animate-brutalist-pop" }) => {
   const [gitHubZenMessage, setGitHubZenMessage] = useState("Always push your limits.");
@@ -84,7 +85,7 @@ const ZenMessage = ({ animationClass = "animate-brutalist-pop" }) => {
             </span>
           </div>
           <div className="font-head text-tiny sm:text-xxs bg-accent border-2 border-black rounded px-2 py-0.5 sm:px-2.5 shadow-xs">
-            REV. 1.1.0
+            REV. {APP_VERSION}
           </div>
         </div>
 

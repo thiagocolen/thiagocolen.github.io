@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "gatsby";
 import { songsSnippets } from "../utils/constants";
+import { APP_VERSION } from "../utils/appVersion";
 import { assetUrl } from "../utils/assetUrl";
 
 const Footer = ({ hideBio = false, hideConnect = false }) => {
@@ -173,7 +174,7 @@ const Footer = ({ hideBio = false, hideConnect = false }) => {
         {/* Bottom Banner Row: Ticker strip centering the exact, unmodified copyright song lyric */}
         <div className="bg-black text-white border-3 border-black rounded shadow-md mt-10 p-4 sm:p-5 text-right select-none">
           <span className="font-sans text-xs sm:text-sm text-white/85 font-medium tracking-wide">
-            Playing with a grin, singing gibberish in SP/Brazil © 2022 | thiagocolen.github.io
+            Playing with a grin, singing gibberish in SP/Brazil © 2022 | thiagocolen.github.io | v{APP_VERSION}
           </span>
         </div>
       </div>

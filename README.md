@@ -19,6 +19,7 @@
 - 🧰 [Available Scripts](#-available-scripts)
 - 🚀 [Publishing a Post](#-publishing-a-post)
 - 🤖 [Publishing from an AI agent](#-publishing-from-an-ai-agent)
+- 🪄 [Claude Code Article Skills](#-claude-code-article-skills)
 - 👀 [PR Previews](#-pr-previews)
 - 🧠 [Development Philosophy](#-development-philosophy)
 
@@ -36,6 +37,7 @@ This project leverages a modern web development stack:
 | :--------------- | :-------------------------- | :----------------------------------- |
 | **Gatsby**       | Static Site Generator (SSG) | [Website](https://www.gatsbyjs.com/) |
 | **React**        | Core UI Library             | [Website](https://reactjs.org/)      |
+| **MDX**          | Post Content (Markdown + JSX) | [Website](https://mdxjs.com/)      |
 | **Tailwind CSS** | Utility-first Styling       | [Website](https://tailwindcss.com/)  |
 | **Axios**        | API Fetching                | [Website](https://axios-http.com/)   |
 | **PostCSS**      | CSS Transformation          | [Website](https://postcss.org/)      |
@@ -120,7 +122,7 @@ The whole journey, from empty file to live site:
 new-post → write → develop (preview) → publish-post → commit/push → PR (preview URL) → merge (auto-deploy)
 ```
 
-Nine steps, and only the last one is outward-facing.
+Nine steps, and only step 8 — the merge — is outward-facing (step 9 is a manual fallback for it).
 
 ### 1. Scaffold the draft
 
@@ -249,6 +251,7 @@ cd mcp-server && npm install
 | `create_draft` | New `.mdx` with `status: unpublished`; refuses to overwrite |
 | `update_post` | Partial update of metadata and/or body |
 | `publish_post` | Flip to `published` and stamp `published_at` |
+| `add_asset` | Write a base64 image into `static/images/` and return its `/images/…` URL; refuses to overwrite unless asked |
 | `stage_changes` | Commit and push the posts to the `new-articles` branch |
 
 All tools share `develop-tools/posts.js` with the npm scripts above, so the CLI and the agent can't drift apart.
@@ -267,6 +270,54 @@ agent → new-articles → you open a PR → preview build → you merge → aut
 `new-articles` is branched from whatever the working tree was on before the first switch, falling back to `master` (override with `MCP_BASE_BRANCH`). Starting from `master` is the normal case — it carries the content pipeline and every published post, and it's the branch the PR targets.
 
 Two tradeoffs worth knowing: a publishing session **leaves your working tree checked out on `new-articles`** (files stay uncommitted there until `stage_changes`), and because agent drafts live on `new-articles`, `npm run develop` from that branch is where you preview them — or open the PR and use the preview URL.
+
+## 🪄 Claude Code Article Skills
+
+Where the MCP server gives an agent *tools*, the skills in `.claude/skills/` give Claude Code whole *workflows*: three slash commands that take a post from a loose idea to the live site, with a GitHub issue and the **"Let's Fail"** project board tracking each idea along the way.
+
+| Skill | Run it as | What it does | Touches |
+| :--- | :--- | :--- | :--- |
+| `new-article-idea` | `/new-article-idea <text and links>` | Opens an issue titled `Article-Idea: <title>` with your text **verbatim** under *Idea* and every URL under *Links*, then adds it to the board as **Todo**. Warns about an open issue with the same title. | GitHub only — no files, no branches |
+| `generate-articles` | `/generate-articles [issue numbers]` | For each open `Article-Idea:` issue in **Todo** (or not on the board): marks it **In progress**, reads the idea, comments and links, writes `content/posts/<slug>.mdx` as `unpublished`, validates it, then comments the draft path, marks it **Done** and closes it. | Local working tree (uncommitted) + GitHub issues/board |
+| `publish-articles` | `/publish-articles [slugs]` | Picks up the uncommitted `unpublished` posts in the working tree, switches to the latest `release/vX.Y.Z`, runs `publish-post` on each, bumps the patch version, commits, pushes and runs `npm run deploy`. | Release branch, `package.json` version, **the live site** |
+
+### The workflow
+
+```mermaid
+graph LR
+    A["/new-article-idea"] -->|issue · Todo| B["/generate-articles"]
+    B -->|draft .mdx · issue Done + closed| C["Review in npm run develop"]
+    C -->|edit by hand if needed| D["/publish-articles"]
+    D -->|commit + push release/vX.Y.Z| E["npm run deploy"]
+    E --> F["🚀 Live site"]
+```
+
+1. **Queue the idea.** `/new-article-idea` with whatever you have — a paragraph, bullet notes, a few links. Nothing is written, summarised or translated: the issue body is your text as-is, so the idea can sit on the board for weeks and still say what you meant.
+2. **Draft it.** `/generate-articles` turns every queued idea into a post. It writes in the language of the idea, in first person, matching the tone of recent posts; cites the linked sources inline; reuses existing tags; and refuses to invent facts the idea or its links don't support. Images attached to the issue are downloaded into `static/images/`; otherwise posts get no cover rather than a placeholder. Drafts are written straight into the current working tree — it does **not** use the MCP server, which would switch the tree to `new-articles`.
+3. **Review.** The drafts are ordinary uncommitted files with `status: unpublished`, so `npm run develop` shows them at `http://localhost:8000/blog/post/<slug>/`. Edit them like any other post.
+4. **Ship it.** `/publish-articles` publishes, versions, commits and deploys in one go. Before that it validates each post, and checks the dev server isn't running — stop it first, or the skill will stop and ask you to (see the warning in [Publishing a Post](#-publishing-a-post)).
+
+### Guard rails
+
+- **Validation without building.** `.claude/skills/generate-articles/scripts/check-mdx.js` compiles posts with the repo's own MDX v1 compiler and checks the frontmatter contract, unknown components and missing `/images/…` files. Both `generate-articles` and `publish-articles` run it, so a broken post (an unclosed `<hr>`, a stray `<` in prose) fails here instead of in `gatsby build`. Run it yourself any time:
+
+  ```bash
+  node .claude/skills/generate-articles/scripts/check-mdx.js content/posts/<slug>.mdx
+  ```
+
+- **A failed draft stays queued.** If a draft can't pass validation, its issue goes back to **Todo** and the file is kept for you to fix; one bad idea doesn't stop the rest of the run.
+- **Nothing destructive.** `publish-articles` never stashes, resets or force-pushes. It commits only the posts it published, the images they reference, and `package.json`/`package-lock.json`; any other uncommitted change is left alone and reported. A rejected push stops it before deploying.
+- **One-time setup.** The skills drive the `gh` CLI, which needs the `project` scope to update the board. If it's missing, the skill stops and asks you to run `gh auth refresh -h github.com -s project`.
+
+### Versioning
+
+Every `/publish-articles` run bumps the patch version in `package.json` (`1.5.1` → `1.5.2`) and puts it in the commit message — e.g. `content: publish "Research About Supabase" (v1.5.2)`. `src/utils/appVersion.js` reads that version at build time, and the site shows it in the footer, the Zen message badge and under each post title, so you can tell at a glance which release is live.
+
+### How it differs from the PR flow
+
+`/publish-articles` deploys **directly from the release branch** with `npm run deploy` — the manual path from step 9 of [Publishing a Post](#-publishing-a-post) — rather than through a PR into `master`. That's faster, but it skips the PR preview, and it means the live site is now ahead of `master`.
+
+> ⚠️ **Merge the release branch into `master` soon.** `deploy.yml` redeploys from `master` on every merge. Until the release branch is merged, the next unrelated merge to `master` will rebuild the site *without* the articles you just published, taking them back offline.
 
 ## 👀 PR Previews
 

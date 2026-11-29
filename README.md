@@ -336,7 +336,3 @@ Previews share the `gh-pages` branch with the production site, living under `pr-
 Code is viewed as both a functional tool and a medium for technical expression. This repository serves as a digital record of professional growth, where technical challenges and bugs are approached as iterative learning milestones. The logical component architecture emphasizes order and clarity, while writing in plain MDX files keeps the content itself close to the code.
 
 > This project represents a convergence of systematic engineering and creative digital craftsmanship—though whether it constitutes a genuine human endeavor or merely a curated batch of high-fidelity AI slop is left entirely to the reader's suspicious intuition. 🤖❔
-
----
-
-_Made with 🤢 (and potentially some slop) by ~~Thiago Colen~~._ 👾

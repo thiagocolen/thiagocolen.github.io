@@ -13,7 +13,7 @@ Fixed values used below:
 
 | What | Value |
 |---|---|
-| Repository | `thiagocolen/thiagocolen.github.io` (local clone: `D:\_code-projects\thiagocolen.github.io`) |
+| Repository | `thiagocolen/thiagocolen.github.io` |
 | Title prefix | `Article-Idea:` (exactly this, followed by one space) |
 | Project | "Let's Fail", number `3`, owner `thiagocolen`, id `PVT_kwHOADyCQc4BR78E` |
 | Status field | id `PVTSSF_lAHOADyCQc4BR78Ezg_neRE`; option **Todo** = `f75ad846` |
@@ -37,7 +37,7 @@ Fixed values used below:
 
 ## Step 3 — Body
 
-Write the body to a temp file in the scratchpad directory (avoids shell
+Write the body to a temp file in the system temporary directory (avoids shell
 quoting problems), in this shape:
 
 ```markdown

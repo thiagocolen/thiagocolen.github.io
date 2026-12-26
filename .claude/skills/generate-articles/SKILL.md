@@ -14,7 +14,7 @@ Fixed values:
 
 | What | Value |
 |---|---|
-| Repository | `thiagocolen/thiagocolen.github.io`, local clone `D:\_code-projects\thiagocolen.github.io` |
+| Repository | `thiagocolen/thiagocolen.github.io`, run from the repository root |
 | Title prefix | `Article-Idea:` |
 | Project | "Let's Fail", number `3`, owner `thiagocolen`, id `PVT_kwHOADyCQc4BR78E` |
 | Status field | id `PVTSSF_lAHOADyCQc4BR78Ezg_neRE` |
@@ -63,7 +63,7 @@ gh auth refresh -h github.com -s project
 
 - The issue body's **Idea** section is the brief; the **Links** section lists
   sources. Read the issue comments too (`gh issue view <n> -R … --comments`).
-- Read each link (web-fetch agent or WebFetch) for facts. Links to private
+- Read each link with the available browsing tools. Links to private
   repos or pages that fail: note it and carry on without them.
 - Do not invent facts, quotes, numbers or sources. Anything not supported by
   the idea text or the links stays out, or is phrased as the author's opinion
@@ -113,8 +113,8 @@ a file is over ~500 KB. Otherwise leave images out — never use placeholders.
 
 ### 2g. Write the file
 
-Confirm `content/posts/<slug>.mdx` does not exist, then write it with the
-Write tool in exactly this shape (key order matters):
+Confirm `content/posts/<slug>.mdx` does not exist, then write it
+in exactly this shape (key order matters):
 
 ```yaml
 ---
@@ -133,7 +133,7 @@ tags:
 ```
 
 Write directly into the current working tree on whatever branch is checked
-out — don't switch branches and don't use `mcp__articles__create_draft` (it
+out — don't switch branches and don't use the articles MCP server's `create_draft` tool (it
 switches the tree to `new-articles`). Never overwrite an existing post.
 
 ### 2h. Validate — never `gatsby build`

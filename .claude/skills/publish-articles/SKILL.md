@@ -10,7 +10,7 @@ This skill **pushes commits and deploys to the live site**. The user invoking
 it is the go-ahead for exactly that; don't ask again unless something below
 doesn't match what they described (e.g. no articles found, unexpected files).
 
-Local clone: `D:\_code-projects\thiagocolen.github.io`.
+Run from the repository root.
 
 ## Step 1 — Find the new articles (before switching branches)
 
@@ -105,8 +105,6 @@ Commit message (one article: its title; several: a list in the body):
 
 ```
 content: publish "<title>" (v<new version>)
-
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ```
 
 Then `git push origin release/vX.Y.Z`. If the push is rejected, stop and

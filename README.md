@@ -19,7 +19,7 @@
 - 🧰 [Available Scripts](#-available-scripts)
 - 🚀 [Publishing a Post](#-publishing-a-post)
 - 🤖 [Publishing from an AI agent](#-publishing-from-an-ai-agent)
-- 🪄 [Claude Code Article Skills](#-claude-code-article-skills)
+- 🪄 [Article Skills for Claude Code and Codex](#-article-skills-for-claude-code-and-codex)
 - 👀 [PR Previews](#-pr-previews)
 - 🧠 [Development Philosophy](#-development-philosophy)
 
@@ -271,9 +271,17 @@ agent → new-articles → you open a PR → preview build → you merge → aut
 
 Two tradeoffs worth knowing: a publishing session **leaves your working tree checked out on `new-articles`** (files stay uncommitted there until `stage_changes`), and because agent drafts live on `new-articles`, `npm run develop` from that branch is where you preview them — or open the PR and use the preview URL.
 
-## 🪄 Claude Code Article Skills
+## 🪄 Article Skills for Claude Code and Codex
 
-Where the MCP server gives an agent *tools*, the skills in `.claude/skills/` give Claude Code whole *workflows*: three slash commands that take a post from a loose idea to the live site, with a GitHub issue and the **"Let's Fail"** project board tracking each idea along the way.
+Claude Code and Codex share three workflows for tracking article ideas on GitHub, drafting MDX, and publishing to the live site. Open the repository in either client to use the project skills.
+
+| Workflow | Claude Code | Codex |
+| :--- | :--- | :--- |
+| Queue an idea | `/new-article-idea` | `$new-article-idea` |
+| Generate drafts | `/generate-articles` | `$generate-articles` |
+| Publish drafts | `/publish-articles` | `$publish-articles` |
+
+Pass the idea text, issue numbers, or post slugs in the same message. The shared workflow instructions live in `.claude/skills/`. Each Codex entry in `.agents/skills/` points to its corresponding workflow. The command examples use PowerShell.
 
 | Skill | Run it as | What it does | Touches |
 | :--- | :--- | :--- | :--- |

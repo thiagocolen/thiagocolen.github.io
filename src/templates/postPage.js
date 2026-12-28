@@ -8,6 +8,7 @@ import Poster from "../components/poster";
 import Seo from "../components/seo";
 import { datePipe } from "../utils/datePipe";
 import { assetUrl } from "../utils/assetUrl";
+import { APP_VERSION } from "../utils/appVersion";
 
 // Reader preferences. Index 1 is the design default baked into fix.css; the
 // other two step down and up from it. Class names are written out in full
@@ -175,6 +176,9 @@ const ArticleTitle = ({ article, boxClass }) => (
         </span>
       )}
     </div>
+    <p className="font-domine font-normal text-tiny sm:text-xs text-center opacity-50 mt-2 mb-0">
+      v{APP_VERSION}
+    </p>
   </div>
 );
 

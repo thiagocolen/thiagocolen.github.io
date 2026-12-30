@@ -1,0 +1,128 @@
+---
+title: Cloudflare Code Mode
+headline: Give the model one tool and let it write the program
+description: >-
+  How Cloudflare's Code Mode turns tool calls into TypeScript that runs in an
+  isolated Worker, what it saves in context, and what it asks of you in return.
+published_at: null
+cover_image: /images/cloudflare-code-mode.jpg
+status: unpublished
+tags:
+  - agentic-ai
+  - cloudflare
+  - mcp
+  - software-engineering
+---
+
+An agent with many tools pays for them twice: once to read every definition, and again each time a result passes through the model on its way to the next call. **Code Mode** is Cloudflare's answer to both costs. Instead of asking a language model to call tools one at a time, you give it a typed API and ask it to **write code** that calls that API. The code runs in a sandbox, and the model sees what the code returns.
+
+## The problem with calling tools one by one
+
+The Model Context Protocol (MCP) is a standard way to connect an agent to external services and to describe what each of their tools does. The usual setup hands those tool definitions straight to the model. Cloudflare's [original Code Mode post](https://blog.cloudflare.com/code-mode/), published in September 2025, argues that this gets the model's strengths backwards: LLMs are better at writing code that calls MCP than at calling MCP directly. Models have seen a great deal of real TypeScript and comparatively few examples of the special tool-call format.
+
+Chaining makes the gap wider. Suppose an agent reads a long document from one service and writes it into another. With direct tool calls, the whole document enters the context as a result and then gets written out again as an argument. [Anthropic described the same problem](https://www.anthropic.com/engineering/code-execution-with-mcp) in November 2025: for a two-hour sales meeting, that round trip could mean processing an additional 50,000 tokens. In code, the transcript is just a variable.
+
+## How Code Mode works
+
+The mechanism has three steps. First, the tool schemas become a TypeScript API, with the descriptions kept as doc comments. Second, the model receives **a single tool** that accepts code. Third, that code runs in an isolated environment where the generated API is its way out: each method call goes back over remote procedure calls (RPC) to the host, which performs the real operation.
+
+![Halftone diagram of many tool connections folding into a single channel that leads to a sealed chamber](/images/cloudflare-code-mode-fig-1.jpg)
+
+*Editorial illustration of many tools reached through one code entry point.*
+
+The [`@cloudflare/codemode` package](https://github.com/cloudflare/agents/tree/main/packages/codemode) wraps this up. The example below is shortened from the Quick Start in its README, using the Vercel AI SDK. It assumes a Worker with a Worker Loader binding named `LOADER`, and a `model` and `messages` that you already have. The import lines are left out: `createCodeTool` comes from `@cloudflare/codemode/ai`, `DynamicWorkerExecutor` from `@cloudflare/codemode`, `streamText` and `tool` from `ai`, and `z` from `zod`.
+
+```ts
+const tools = {
+  getWeather: tool({
+    description: "Get weather for a location",
+    inputSchema: z.object({ location: z.string() }),
+    execute: async ({ location }) => `Weather in ${location}: 72°F, sunny`
+  }),
+  sendEmail: tool({
+    description: "Send an email",
+    inputSchema: z.object({
+      to: z.string(),
+      subject: z.string(),
+      body: z.string()
+    }),
+    execute: async ({ to }) => `Email sent to ${to}`
+  })
+};
+
+const executor = new DynamicWorkerExecutor({ loader: env.LOADER });
+const codemode = createCodeTool({ tools, executor });
+
+const result = streamText({
+  model,
+  messages,
+  tools: { codemode }
+});
+```
+
+The model then writes something like this, with the condition and both calls in one execution:
+
+```js
+async () => {
+  const weather = await codemode.getWeather({ location: "London" });
+  if (weather.includes("sunny")) {
+    await codemode.sendEmail({
+      to: "team@example.com",
+      subject: "Nice day!",
+      body: `It's ${weather}`
+    });
+  }
+  return { weather, notified: true };
+};
+```
+
+## Why the sandbox is an isolate
+
+Running code that a model wrote is only reasonable if the code cannot do much harm. Cloudflare uses **V8 isolates**, the lightweight execution contexts behind Workers, in place of containers. The 2025 post says isolates can start in a handful of milliseconds using a few megabytes of memory, so each snippet can get a fresh one. The Worker Loader API is what creates them on demand.
+
+Network access is closed by default. With `globalOutbound: null`, which is the executor's default, `fetch()` and `connect()` are blocked, and the code can only reach what you exposed to it. This also keeps credentials out of reach: the host adds the API key when it makes the real request, so the generated code never holds it.
+
+That boundary is not the same as safety. A sandbox with a `sendEmail` method can still send the wrong email. The permissions of the tools you expose are the permissions of the generated code.
+
+![Halftone illustration of a small robot working inside a closed glass dome, linked to the outside by one guarded line](/images/cloudflare-code-mode-fig-2.jpg)
+
+*Editorial illustration of isolated code with a single controlled route to the host.*
+
+## An entire API behind two tools
+
+In February 2026, Cloudflare took the idea to the server side with [an MCP server for its own API](https://blog.cloudflare.com/code-mode-mcp/), which has over 2,500 endpoints. It exposes two tools. `search()` runs code against the OpenAPI specification to find endpoints, and `execute()` runs code that calls them. The full specification never enters the model's context.
+
+Cloudflare reports that the server uses around 1,000 tokens, while an equivalent MCP server without Code Mode would use 1.17 million, a 99.9% reduction in input tokens measured with `tiktoken`. The footprint stays fixed as endpoints are added.
+
+Read that number for what it measures. It is the cost of **describing the API**, on a very large API, as reported by its vendor. It is not the total cost of completing a task. Anthropic's figure, a drop from 150,000 tokens to 2,000 (98.7%) on a Google Drive to Salesforce example, is also a single illustration and not a benchmark. An agent with five small tools has far less to gain.
+
+## When I would reach for it
+
+| Situation | Direct tool calls | Code Mode |
+| --- | --- | --- |
+| A few tools, one call per request | Simpler to run and debug | Extra moving parts |
+| Large API or many tools | Definitions crowd the context | Discovery happens as needed |
+| Results feed the next call | Data passes through the model | Data stays in variables |
+| Actions that need human approval | Approve each call | Needs the durable runtime |
+
+My reading of the sources is that Code Mode earns its place when the tool surface is large or the work involves loops, filtering, and chaining. Anthropic is direct about the price: generated code needs a secure execution environment with resource limits and monitoring, and that is operational work you do not have with plain tool calls.
+
+A few limits matter before you build on it:
+
+- The package README marks it **experimental**, with possible breaking changes.
+- `DynamicWorkerExecutor` requires Cloudflare Workers, and execution is limited to JavaScript. You can write your own `Executor` for another sandbox.
+- `createCodeTool` does not pause for approval; it leaves out tools marked `needsApproval`. For pause, approve, and resume, use `createCodemodeRuntime` with connectors.
+- The API has moved since the first announcement. The 2025 post imports a `codemode()` helper from `agents/codemode/ai`, so follow the [current reference](https://developers.cloudflare.com/agents/api-reference/codemode/) when the two differ.
+
+<Callout type="tip" title="A small first experiment">
+Pick one workflow where an agent currently makes several calls in a row. Run it both ways and compare total tokens, latency, and how easy a failure is to diagnose.
+</Callout>
+
+The useful shift is in what you ask the model to produce. A tool call is one step. A short program can hold the whole plan, keep the bulky data to itself, and hand back only the answer.
+
+## Sources
+
+- Cloudflare, [Code Mode: the better way to use MCP](https://blog.cloudflare.com/code-mode/) (2025)
+- Cloudflare, [Code Mode: give agents an entire API in 1,000 tokens](https://blog.cloudflare.com/code-mode-mcp/) (2026)
+- Cloudflare, [Codemode API reference](https://developers.cloudflare.com/agents/api-reference/codemode/) and [package README](https://github.com/cloudflare/agents/tree/main/packages/codemode)
+- Anthropic, [Code execution with MCP](https://www.anthropic.com/engineering/code-execution-with-mcp) (2025)

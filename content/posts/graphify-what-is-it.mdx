@@ -1,0 +1,39 @@
+---
+title: 'Graphify, what is it?'
+headline: Follow the relationships in a codebase with a queryable graph
+description: >-
+  How Graphify maps a repository, what its relationship labels tell you, and how
+  to use a graph path to guide a code review.
+published_at: '2026-12-30T21:29:53.311Z'
+cover_image: /images/graphify-what-is-it.jpg
+status: published
+tags:
+  - software-engineering
+  - agentic-ai
+---
+
+How does an incoming request reach the code that writes to the database? A text search can find the route name. Following the request through a handler, a service, and a repository usually means opening several files. **Graphify** is an open-source tool from Graphify Labs that represents those relationships as a graph that you or a coding assistant can query. It can also process project material such as documentation and schemas. [Graphify Labs repository](https://github.com/Graphify-Labs/graphify)
+
+## What goes into the graph
+
+A **node** represents something in the project, such as a function or a module. An **edge** represents a relationship, such as one function calling another or one module importing another. Graphify uses Tree-sitter to parse supported source code locally and extract its structure. Documentation and other non-code inputs can go through a separate semantic pass that uses a model to identify concepts and relationships. [Graphify Labs documentation](https://graphiffy.com/what-is-graphify)
+
+![Source pages pass through a sieve and emerge as connected nodes](/images/graphify-what-is-it-fig-1.jpg)
+
+*Editorial illustration of turning source material into a network of relationships.*
+
+The project writes its default outputs under `graphify-out/`. The JSON graph is available for queries, the Markdown report gives an overview of the project, and the interactive HTML graph lets you explore connections in a browser. I would start with a specific question and use the visualization when the surrounding structure matters. [Graphify Labs repository](https://github.com/Graphify-Labs/graphify)
+
+## Follow a path back to the source
+
+Suppose a small sample application has an order handler, a checkout service, and a function that saves the order. A useful first question is how the handler reaches the save function. Graphify's documented path operation looks for connections between two nodes. In this example, a path through the checkout service would give you three places to inspect when reviewing a change to how orders are saved. The names and path here describe a hypothetical app. [Graphify path documentation](https://github.com/Graphify-Labs/graphify)
+
+![A magnifying glass highlights a route through a network with solid and dotted links](/images/graphify-what-is-it-fig-2.jpg)
+
+*Editorial illustration of a path that includes links with different evidence.*
+
+Read the **edge labels** before you draw a conclusion. Graphify uses `EXTRACTED` for relationships explicit in the source and `INFERRED` for relationships it resolves or derives. Its path operation reports confidence based on the weakest hop. Open the cited files to see what an inferred link rests on. For the order example, I would also check the conditions under which the service reaches the save function. A graph path can guide that inspection, while a runtime trace can show what happened for a particular request. [Graphify Labs repository](https://github.com/Graphify-Labs/graphify)
+
+## When a graph earns its place
+
+For a one-off lookup where you already know the symbol, start with text search. I would try Graphify when onboarding to an unfamiliar codebase or investigating a series of questions about how its parts fit together. Pick a flow you can verify, trace it in the graph, then check the source for each hop. That gives you a concrete sense of how much of the codebase the graph represents and where you still need to read files directly. [Graphify Labs usage guidance](https://github.com/Graphify-Labs/graphify/blob/v8/graphify/skill-aider.md)

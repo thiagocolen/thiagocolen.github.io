@@ -1,0 +1,50 @@
+name: Article drafts
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        required: true
+        type: choice
+        options: [validate, publish]
+      draft_sha:
+        description: Full SHA of the draft commit
+        required: true
+        type: string
+      slug:
+        description: Article slug
+        required: true
+        type: string
+
+run-name: Article ${{ inputs.operation }} ${{ inputs.slug }} @ ${{ inputs.draft_sha }}
+
+permissions:
+  contents: read
+
+jobs:
+  article:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: article-${{ inputs.operation }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --legacy-peer-deps
+
+      - name: Validate or publish draft
+        env:
+          OPERATION: ${{ inputs.operation }}
+          DRAFT_SHA: ${{ inputs.draft_sha }}
+          SLUG: ${{ inputs.slug }}
+        run: bash develop-tools/article-draft.sh

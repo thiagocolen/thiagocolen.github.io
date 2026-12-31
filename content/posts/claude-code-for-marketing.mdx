@@ -1,0 +1,54 @@
+---
+title: Claude Code for Marketing
+headline: Turn a reviewed marketing task into a repeatable workflow
+description: Use a weekly campaign brief to learn when to write a Claude Code skill, how to test it, and what to check before scheduling it.
+published_at: null
+cover_image: /images/claude-code-for-marketing.jpg
+status: unpublished
+tags:
+  - agentic-ai
+  - software-engineering
+---
+
+What would it take to hand off your weekly campaign brief to Claude Code? The writing is only one part of the task. Someone still has to pick the reporting window, confirm which campaign data is complete, and decide which changes deserve a closer look. Those decisions are the starting point for a reusable workflow.
+
+Nick Saraev's course demonstrates a progression from a conversation to a skill, then to repeated runs and cloud execution. He uses it across ad creative, email copy, lead response, dashboards, and follow-ups. I would start with a weekly brief because the inputs are easy to inspect and the output can stay in a review queue. [Course chapter on prompts, skills, loops, and routines](https://www.youtube.com/watch?v=yulWjh3rq28&t=3786s) · [Timestamped course transcript](https://viewrankai.com/tools/youtube-transcript/yulWjh3rq28)
+
+## Run the workflow once with real inputs
+
+Give Claude Code a campaign export, last week's equivalent export, and a short note on the campaign objective. Specify the dates and time zone. Ask it to show where each figure came from and to flag missing fields before writing the brief.
+
+A first run should have a small, checkable output. For example, ask for a Markdown report with four sections.
+
+1. **Reporting period.** Record the dates, time zone, and source files.
+2. **Campaign results.** Show spend, qualified leads, and cost per qualified lead, when the inputs support it.
+3. **Data issues.** Flag missing exports, zero denominators, and changes to attribution or lead definitions.
+4. **Next checks.** Suggest two investigations and explain which rows or fields would help answer them.
+
+If a campaign spent $240 and generated 12 qualified leads, the cost per qualified lead is $20. If a second campaign has no qualified leads, the cost per qualified lead is undefined. That row can still show spend and lead count. Checking cases like these by hand tells you whether the report is ready to become a skill. Saraev's dashboard chapter provides a broader example of using Claude Code to collect and present marketing data. [Course chapter on dashboards](https://www.youtube.com/watch?v=yulWjh3rq28&t=16597s)
+
+## Save the decisions in a skill
+
+A Claude Code skill stores reusable instructions in a file named `SKILL.md`. Project skills live under `.claude/skills/`. For this example, `.claude/skills/weekly-campaign-brief/SKILL.md` can document the input files, comparison rules, and output format. Include a reviewed example so a fresh session has something concrete to follow. [Anthropic documentation on skills](https://code.claude.com/docs/en/skills)
+
+![A marked-up card becomes a stack of approved cards beside a clock and a cloud](/images/claude-code-for-marketing-fig-1.jpg)
+
+*The workflow moves from a reviewed draft to reusable instructions and then to scheduled execution.*
+
+Test it in a fresh session with three exports. Use a complete week for the ordinary case, a week with zero qualified leads for the calculation edge case, and a week with a missing file for the failure case. Check the totals against the source rows. The missing-file run should leave a clear record of the problem so someone can correct it and rerun the same period.
+
+## Match the trigger to when the data is ready
+
+Use `/loop` for short-lived polling inside an open Claude Code CLI session. Anthropic also documents desktop scheduled tasks for work that needs files or tools on your machine, and cloud scheduled tasks, formerly called routines, for work that should run while your computer is off. Cloud tasks need access to their own inputs and integrations. [Anthropic documentation on scheduling](https://code.claude.com/docs/en/common-workflows#run-claude-on-a-schedule)
+
+For the campaign brief, pick a time after the exports have settled or trigger the run when the data pipeline finishes. Write the draft under a stable name such as `campaign-brief-2026-W49.md`, so a retry for that period updates the same draft. Record the inputs and whether the run completed. If an export arrives late, the owner can see what happened and run it again.
+
+![A gloved hand inspects a proof sheet while selected campaign cards sit in a review tray](/images/claude-code-for-marketing-fig-2.jpg)
+
+*Review remains part of the workflow when a scheduled run produces the draft.*
+
+## Decide which actions need a review
+
+The review step depends on what the workflow can change. A campaign brief can land in a shared folder for review. Ad variants can sit in a queue while someone checks product claims and brand guidelines. Lead follow-up drafts can be checked against contact history, opt-outs, and earlier messages. Saraev demonstrates examples across all three areas. [Ad creative](https://www.youtube.com/watch?v=yulWjh3rq28&t=4523s) · [Speed to lead](https://www.youtube.com/watch?v=yulWjh3rq28&t=14782s) · [Follow-ups](https://www.youtube.com/watch?v=yulWjh3rq28&t=18595s)
+
+For the first scheduled brief, give the task read access to the exports and write access to its draft folder. Compare two scheduled runs with the report you would have written yourself. If the numbers agree and the data gaps are visible, you have a repeatable starting point. The next step is to apply those same checks to a workflow with a different output, such as a set of creative variants or a queue of follow-up drafts.

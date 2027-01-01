@@ -48,10 +48,6 @@ const LoadingScreen = ({ onDismiss }) => {
     }, 1000);
   };
 
-  return () => clearTimeout(timeout);
-    }
-  }, [isShort, onDismiss]);
-
   return (
     <div 
       className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden select-none cursor-pointer"

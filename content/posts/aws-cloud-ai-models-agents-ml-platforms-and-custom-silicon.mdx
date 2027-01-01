@@ -1,0 +1,101 @@
+---
+title: 'AWS Cloud AI: Models, Agents, ML Platforms and Custom Silicon'
+headline: A layer-by-layer map of what Amazon rents you so you never have to rack a GPU
+description: >-
+  How AWS organizes its AI offering into models, agent tooling, an ML platform
+  and its own chips, and how to decide which layer your project should start
+  from.
+published_at: null
+cover_image: /images/aws-cloud-ai-models-agents-ml-platforms-and-custom-silicon.jpg
+status: unpublished
+tags:
+  - aws
+  - agentic-ai
+  - machine-learning
+  - software-engineering
+---
+
+Building an AI application used to start with a hardware question: which GPUs, how many, and where do they live? **AWS Cloud AI** is Amazon Web Services' answer to skipping that question. It is a stack of managed models, agent frameworks, machine learning (ML) platforms and custom silicon, all rented by the hour or by the token, so the heavy hardware stays in Amazon's data centers instead of under your desk.
+
+The catalog is large, and the names change often. This post is a map, not a tutorial: **which layer does what, and where should a project enter the stack?** Everything below comes from AWS's own [Cloud AI overview](https://aws.amazon.com/ai/) and product pages as of January 2027, so treat the performance figures as vendor claims.
+
+## How AWS slices its AI offering
+
+The [AI overview page](https://aws.amazon.com/ai/) groups the offering by what you are trying to do: **agents**, **inference**, **customization**, **data** and **chips**. Read from the bottom up, those map onto four practical layers:
+
+1. **Silicon**: AWS's own AI chips, Trainium and Inferentia, alongside the usual GPU instances.
+2. **ML platform**: Amazon SageMaker AI, for training, tuning and hosting models you control.
+3. **Managed models**: Amazon Bedrock, a single API in front of many foundation models.
+4. **Agents**: Amazon Bedrock AgentCore and the frameworks that plug into it.
+
+![Halftone cutaway of a cloud split into four strata: circuit boards at the bottom, server racks, a network of model nodes, and small agent figures passing tools at the top](/images/aws-cloud-ai-models-agents-ml-platforms-and-custom-silicon-fig-1.jpg)
+
+*Editorial illustration of the four layers. Each one rests on the one below it, and you can enter at any of them.*
+
+The useful property of this stack is that **each layer hides the one beneath it**. If you call a model through Bedrock, you never choose a chip. If you train on SageMaker AI, you choose instances but not the cooling. The higher you enter, the less you manage and the less you control.
+
+## Managed models: Amazon Bedrock
+
+[Amazon Bedrock](https://aws.amazon.com/bedrock/) describes itself as "the trusted platform to run AI". In practice it is one endpoint in front of what AWS calls "hundreds of foundation models from leading AI companies", including both frontier and open-weight models. The [overview FAQ](https://aws.amazon.com/ai/) names Anthropic, OpenAI, Google, Meta and Amazon among the providers. AWS also lists its own open-weight model, Amazon Ergo, which the [homepage](https://aws.amazon.com/) calls "a fast, cost-effective frontier open weight model".
+
+What makes Bedrock more than a model proxy is the set of services around the call:
+
+- **Guardrails** and **Automated Reasoning checks** for filtering and verifying output.
+- **Knowledge Bases** for retrieval-augmented generation (RAG), where the model answers from your documents.
+- **Bedrock Data Automation** for turning documents and media into structured data.
+- **Cost controls**: prompt caching, batch inference "at lower rates", smart routing between models, and a Gateway that lets you set "a dollar budget that's enforced before a request reaches a model".
+
+AWS claims prompt caching "cuts costs by up to 90% and latency by up to 85%" ([Bedrock page](https://aws.amazon.com/bedrock/)). The honest reading is that caching helps most when many requests share a long, stable prefix, such as a system prompt or a large document.
+
+The pricing model is the point. The [SageMaker AI FAQ](https://aws.amazon.com/sagemaker/ai/) sums up Bedrock as "serverless access to frontier and open-weight models through a single API with pay-per-token pricing". No instances to size, nothing to keep warm.
+
+## Agents: Bedrock AgentCore and open frameworks
+
+A model call answers one question. An **agent** is a loop: the model decides on an action, calls a tool, reads the result and decides again. Running that loop in production raises problems that a single call does not have, such as authentication to external tools, access policies, memory and evaluation.
+
+[Amazon Bedrock AgentCore](https://aws.amazon.com/bedrock/agentcore/) is AWS's platform for that layer, pitched as "Any framework. Any model. Secure at scale." The page names a **Gateway** that connects agents to Model Context Protocol (MCP) servers, knowledge bases, APIs and Lambda functions with access control, plus evaluations against real traffic and a command-line interface. The overview FAQ adds **AgentCore Policy** and support for "open standards (MCP and A2A protocols)".
+
+AgentCore is deliberately framework-neutral. Its page says you can "start with LangChain, OpenAI Agents SDK, Claude Agent SDK, Strands SDK, or your own framework." Strands Agents is AWS's own open-source option. Bedrock also lists two previews that hand more of the loop to the provider: Claude Managed Agents for Amazon Bedrock and Bedrock Managed Agents for OpenAI.
+
+<Callout type="note" title="Where the productivity claims come from">
+AgentCore's page cites a Signal65 comparison against custom development: 75% less time on infrastructure and integrations and 5.2x faster deployment. These are vendor-commissioned numbers measured against building everything yourself, not against other managed platforms.
+</Callout>
+
+## The ML platform: Amazon SageMaker AI
+
+Bedrock rents you models. [SageMaker AI](https://aws.amazon.com/sagemaker/ai/) rents you the workshop to build or adapt your own, under the tagline "Your Models. Any Scale. Full Control." It covers three jobs: **customize**, **train at scale** and **deploy**.
+
+The pieces worth knowing:
+
+- **HyperPod** runs large training clusters with Slurm and Kubernetes, and AWS says it can "recover from faults in under 2 minutes", which matters when a training run spans weeks.
+- **JumpStart** offers 1,000+ pre-optimized models to start from, with examples such as GPT-OSS-20B and Gemma 4 31B.
+- **Studio**, **MLflow**, **Model Registry**, **Clarify** and **Model Monitor** cover experiment tracking, versioning, bias analysis and drift detection.
+
+The dividing line with Bedrock is control. SageMaker AI is where you pick the weights, the instance types and the serving setup, and where you pay for the compute you provision rather than per token.
+
+![Halftone illustration of a developer choosing between a sealed pipe with a meter dial leading into the clouds and an open workshop platform full of levers, racks and a crane lifting a model block](/images/aws-cloud-ai-models-agents-ml-platforms-and-custom-silicon-fig-2.jpg)
+
+*Editorial illustration of the trade-off: a metered, managed pipe (Bedrock) or a workshop you run yourself (SageMaker AI).*
+
+## Custom silicon: Trainium and Inferentia
+
+At the bottom of the stack, AWS designs its own accelerators to compete with GPUs on cost.
+
+**Trainium** targets training and, increasingly, inference. The [Trainium page](https://aws.amazon.com/ai/machine-learning/trainium/) lists Trainium2 at "667 FP16 TFLOPs and 96GB of HBM with 2.9 TB/s of bandwidth", Trainium3 with "144GB of HBM3e with 4.9 TB/s of bandwidth", and Trainium4 as "Coming Soon". The overview page claims Trainium "delivers up to 40% better price-performance", while its FAQ puts the range at 30-40%.
+
+**Inferentia** is built only for inference. The [Inferentia page](https://aws.amazon.com/ai/machine-learning/inferentia/) says Inferentia2 instances deliver "up to 4x higher throughput and up to 10x lower latency compared to Inferentia" and "up to 50% better performance/watt".
+
+Both chips are programmed through the **Neuron SDK**, which integrates with PyTorch, vLLM, SGLang, Hugging Face and Ray. That is the real cost of the savings: your model has to run well on Neuron, which is a narrower ecosystem than CUDA. If you only call models through Bedrock, you may benefit from this layer without ever touching it.
+
+## Which layer should you start from?
+
+The stack reads well as a decision ladder. Start at the top and step down only when a concrete requirement forces you to.
+
+| You need | Start with | You give up |
+| --- | --- | --- |
+| A model answering prompts in your app | Bedrock | Control over weights and serving |
+| A model that takes actions with tools and policies | Bedrock + AgentCore | Some framework freedom inside AWS's runtime |
+| Your own fine-tuned or trained model | SageMaker AI | Simplicity; you size and pay for compute |
+| The lowest cost per token at large scale | Trainium or Inferentia instances | Portability; your code must fit Neuron |
+
+For most application developers, that first row is enough. The point of the whole stack is that the expensive hardware question becomes a billing line instead of a purchase order, and you only descend a layer when the one above stops fitting.

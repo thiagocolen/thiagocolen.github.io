@@ -1,0 +1,141 @@
+---
+title: Do you really need a RAG system?
+headline: >-
+  What IBM's research and engineering guidance say about when retrieval earns
+  its place
+description: >-
+  RAG has become the default answer for grounding an LLM in your own data. IBM's
+  own material suggests a more careful question: which problem are you actually
+  trying to solve?
+published_at: '2027-01-01T23:06:54.711Z'
+cover_image: /images/do-you-really-need-a-rag-system.jpg
+status: published
+tags:
+  - agentic-ai
+  - software-engineering
+  - system-design
+  - rag
+---
+
+Ask how to make an LLM answer questions about your company's documents and the answer usually arrives before the question is finished: **build a RAG system**. Chunk the documents, embed them, put them in a vector database, retrieve the closest passages and paste them into the prompt.
+
+That default made sense in 2023. IBM Research described retrieval-augmented generation (RAG) then as "the best-known tool for grounding LLMs on the latest, verifiable information" and pointed out that it can lower the cost of running enterprise chatbots compared with continually retraining a model. [IBM Research, 2023](https://research.ibm.com/blog/retrieval-augmented-generation-RAG)
+
+But the ground has moved. Context windows grew from a few thousand tokens to hundreds of thousands, and a lot of teams discovered that a vector search is a poor tool for some of the questions their users actually ask. So the question I wanted to answer here is narrower and more useful than "is RAG good?": **for a given problem, is retrieval the right mechanism, or is it just the familiar one?**
+
+I went through IBM's public material on the topic (IBM Research blogs, IBM Think explainers, IBM Developer articles and the watsonx Orchestrate agent design docs) because IBM is one of the vendors that sells RAG tooling and is also unusually candid about where it breaks.
+
+## What RAG is actually for
+
+RAG splits the job in two. A **retriever** finds passages that are semantically similar to the user's question; a **generator** (the LLM) writes an answer using those passages as context. The model's weights don't change; only what it sees at inference time does.
+
+IBM's explainers attribute three concrete benefits to that design:
+
+- **Fresh knowledge without retraining.** Changing what the model knows becomes a matter of updating the knowledge source rather than fine-tuning or retraining. [IBM Think: What is RAG?](https://www.ibm.com/think/topics/retrieval-augmented-generation)
+- **Traceability.** Answers can point to the source passages, which IBM Developer frames as a basis for trust and transparency. [IBM Developer: RAG vs. fine-tuning](https://developer.ibm.com/articles/awb-rag-vs-fine-tuning/)
+- **Scale.** When the corpus is far larger than any context window, something has to choose what the model reads. IBM Research calls RAG "still the best way" to search a database with millions of documents. [IBM Research: larger context windows](https://research.ibm.com/blog/larger-context-window)
+
+The same sources are just as clear about the limits. RAG can reduce hallucinations but "cannot make a model error-proof", and the knowledge base must be continually updated to stay useful. [IBM Think: What is RAG?](https://www.ibm.com/think/topics/retrieval-augmented-generation) The watsonx Orchestrate guidance puts it more bluntly: retrieval returns **semantically similar text, not verified truth**, and it amplifies disorganized content instead of correcting it. [watsonx Orchestrate ADK: knowledge processing](https://developer.watson-orchestrate.ibm.com/agents/agent_design/knowledge_processing)
+
+So RAG is a search component with a generator attached. The honest way to evaluate it is to ask whether your problem is a search problem.
+
+## The case against: three alternatives that are sometimes better
+
+### 1. Just put it in the context window
+
+If the material is small and stable, the simplest system is no retrieval at all: put the whole document in the prompt.
+
+IBM Research documents how fast this option has grown. ChatGPT launched with a window that "maxed out at 4,000 tokens"; by 2024 the article described 32,000 tokens as standard and the industry shifting to 128,000, with IBM extending its own Granite models to that length. [IBM Research: larger context windows](https://research.ibm.com/blog/larger-context-window)
+
+In the same article, IBM researcher Pin-Yu Chen makes the strongest version of the anti-RAG argument: "RAG, by contrast, comes with information loss." Chunking and top-k retrieval throw away everything that didn't score high enough, including context the model might have needed. If everything fits, retrieval adds a failure mode without adding capability.
+
+The watsonx Orchestrate docs agree for a specific class of tasks. For **whole-document analysis**, such as summarizing a contract end to end, they recommend long-context models or a traditional document pipeline, because RAG retrieves the top matching chunks, not complete documents. [watsonx Orchestrate ADK](https://developer.watson-orchestrate.ibm.com/agents/agent_design/knowledge_processing)
+
+![A retro cartoon librarian tips a whole bookshelf into a small funnel feeding a speech bubble, with books spilling over the sides](/images/do-you-really-need-a-rag-system-fig-1.jpg)
+
+*Editorial illustration: the same knowledge can reach the model by retrieval or by stuffing the prompt, and each route loses something different.*
+
+### 2. Use a database query
+
+Some questions aren't semantic at all. "How many active contracts do we have with ACME?" needs counting, not similarity. IBM Think reports that pure RAG struggles with **aggregation operations** and that context windows aren't scalable enough to process something like a collection of 100,000 invoices. The fix it describes is **SQL RAG**: let the model generate a query and let the database do the arithmetic, since SQL has built-in aggregation and far more capacity than a context window. [IBM Think: RAG problems persist](https://www.ibm.com/think/insights/rag-problems-five-ways-to-fix)
+
+The watsonx Orchestrate docs list "expecting RAG to handle counting, aggregation, ordering, or document structure operations" as an explicit anti-pattern, and their remedy is to store that data in a database and query it directly. [watsonx Orchestrate ADK](https://developer.watson-orchestrate.ibm.com/agents/agent_design/knowledge_processing) In practice that looks like a tool call rather than a vector search:
+
+```sql
+SELECT COUNT(*)
+FROM contracts
+WHERE customer = 'ACME'
+  AND status = 'active';
+```
+
+If your data already lives in tables, the LLM's job is to translate the question into a query and explain the result, not to read the rows.
+
+### 3. Fine-tune when the problem is behavior, not knowledge
+
+IBM Developer's comparison draws the line this way: RAG fits information that is **dynamic and changes quickly**; fine-tuning fits **stable data and tasks that need consistent outputs**, such as a fixed format, tone or domain reasoning style. [IBM Developer: RAG vs. fine-tuning](https://developer.ibm.com/articles/awb-rag-vs-fine-tuning/) IBM Think adds that the two are often used together, and that parameter-efficient fine-tuning (PEFT) lowers the hardware bar. [IBM Think: RAG vs. fine-tuning](https://www.ibm.com/think/topics/rag-vs-fine-tuning)
+
+If the complaint is "the model doesn't answer in our style" or "it keeps ignoring our output schema", retrieval won't fix it. More context is not the same as different behavior.
+
+## The case for: where retrieval still wins
+
+Bigger windows didn't make RAG obsolete, and IBM's researchers explain why with three arguments that are hard to dismiss.
+
+**Freshness.** Marina Danilevsky, an IBM researcher who specializes in RAG, is quoted saying that LLMs need RAG for current-events questions, and that retrieval helps a model handle contradictory information such as policy updates, deprecated features or renamed products. [IBM Research: larger context windows](https://research.ibm.com/blog/larger-context-window) A fine-tuned model is frozen at training time, and a stuffed prompt is only as current as whoever pasted it.
+
+**Cost and latency.** Long context isn't free. The same IBM Research article notes that when a sequence doubles in length, the model needs **four times the memory and compute**, and that responses slow down as the context grows. Scanning thousands of documents for every query is, in Danilevsky's words, cost inefficient. The watsonx Orchestrate docs make the per-conversation version of that point: retrieval is a **per-turn cost**, and 20K tokens of context repeated over 5 turns is 100K tokens. [watsonx Orchestrate ADK](https://developer.watson-orchestrate.ibm.com/agents/agent_design/knowledge_processing)
+
+**Attention quality.** Stuffing more into the window can make answers worse. IBM Research cites work showing that models pick up information at the start and end of a long prompt more reliably than information in the middle. [IBM Research: larger context windows](https://research.ibm.com/blog/larger-context-window) Retrieval, done well, is a filter that hands the model less and better material.
+
+Danilevsky's suggested compromise is the most practical line I found in the whole set: reserve large windows for less common queries, after the extraneous details have been filtered out.
+
+## Side by side
+
+| Criterion | RAG | Long context | SQL / tool call | Fine-tuning |
+| --- | --- | --- | --- | --- |
+| **Best for** | Semantic search over large, changing, unstructured content | Small, stable documents read as a whole | Counting, filtering, aggregation over structured data | Consistent format, tone or domain behavior |
+| **Freshness** | Update the index | Update the prompt | Always live | Retrain |
+| **Cost driver** | Pipeline, embeddings, index upkeep, per-turn context | Tokens per request, quadratic compute | Schema and query safety | GPU time, training data |
+| **Typical failure** | Wrong or missing chunks, disorganized sources | Lost in the middle, slow and expensive | Bad generated query | Stale knowledge, overfitting |
+| **Build complexity** | High: data pipelines and evaluation | Low | Medium | Medium to high |
+
+The table is my synthesis of the sources above, not a benchmark. None of the IBM pages I read publish a head-to-head accuracy or dollar comparison, so treat the "cost driver" row as the thing to measure in your own case rather than a ranking.
+
+![A retro cartoon mechanic stands at a fork of four signposted roads labelled only with simple icons: a magnifying glass, a long scroll, a table grid and a wrench](/images/do-you-really-need-a-rag-system-fig-2.jpg)
+
+*Editorial illustration: four routes to grounding a model, each suited to a different kind of question.*
+
+## If you do build RAG, build the hard parts
+
+IBM Think opens its piece on RAG problems with IBM's Dinesh Nirmal saying pure RAG "is not really giving the optimal results that were expected", and lists the usual suspects: context-window and aggregation limits, weak handling of complex relationships, and poor outputs from bad chunking. [IBM Think: RAG problems persist](https://www.ibm.com/think/insights/rag-problems-five-ways-to-fix) The watsonx Orchestrate docs turn that into concrete defaults worth checking against your own system:
+
+- **Chunk by content type**, not one global size. Their guidance ranges from 50–200 tokens per product in a catalog to 300–800 tokens per clause in legal or policy text, with 10–20% overlap between chunks.
+- **Retrieve less.** They report teams returning 10–15 passages when 2–3 would do, and recommend the top 3–5.
+- **Fix the source before the retriever.** RAG will faithfully surface contradictory or outdated documents.
+
+Security needs the same attention. IBM Think warns that without access controls an LLM might show users information they aren't authorized to see, and the RAG explainer notes that a breached vector store can expose the original data. [IBM Think: RAG problems persist](https://www.ibm.com/think/insights/rag-problems-five-ways-to-fix); [IBM Think: What is RAG?](https://www.ibm.com/think/topics/retrieval-augmented-generation)
+
+<Callout type="warn" title="RAG is a data project">
+Most of the work in a RAG system is in ingestion, chunking, permissions and evaluation, not in the vector database. If nobody owns the source content, retrieval will not make it trustworthy.
+</Callout>
+
+## The verdict
+
+Based on IBM's guidance, my checklist before reaching for a vector database is:
+
+- **Skip RAG** if the relevant material is small and stable enough to fit comfortably in the context window, and put it in the prompt.
+- **Skip RAG** if the question is about counting, filtering or totals over structured data, and give the model a query tool instead.
+- **Skip RAG** if the problem is format, tone or reasoning style; that is a prompting or fine-tuning problem.
+- **Use RAG** when the corpus is large, changes often, is mostly unstructured, and answers need to cite their sources.
+- **Combine them** when you need both: IBM Developer names financial analysis and regulatory compliance as cases where fine-tuning plus RAG works particularly well. [IBM Developer: RAG vs. fine-tuning](https://developer.ibm.com/articles/awb-rag-vs-fine-tuning/)
+
+The debate inside IBM Research is a good sign of where this is heading. One researcher expects RAG to fade as windows grow; another argues that freshness and cost keep it relevant. Both can be right for different workloads. The mistake is treating RAG as the architecture instead of one tool an agent can call next to a database query, a long-context read and a tuned model.
+
+## Sources
+
+- Kim Martineau, IBM Research (2023): [What is retrieval-augmented generation?](https://research.ibm.com/blog/retrieval-augmented-generation-RAG)
+- Kim Martineau, IBM Research (2024): [Why larger LLM context windows are all the rage](https://research.ibm.com/blog/larger-context-window)
+- Ivan Belcic, IBM Think: [What is retrieval augmented generation (RAG)?](https://www.ibm.com/think/topics/retrieval-augmented-generation)
+- Alice Gomstyn and Amanda Downie, IBM Think: [RAG problems persist. Here are five ways to fix them](https://www.ibm.com/think/insights/rag-problems-five-ways-to-fix)
+- IBM Think: [RAG vs. fine-tuning](https://www.ibm.com/think/topics/rag-vs-fine-tuning)
+- Cedric Clyburn, IBM Developer: [RAG vs. fine-tuning: Which AI strategy should you choose?](https://developer.ibm.com/articles/awb-rag-vs-fine-tuning/)
+- IBM watsonx Orchestrate ADK: [Knowledge and document processing considerations](https://developer.watson-orchestrate.ibm.com/agents/agent_design/knowledge_processing)

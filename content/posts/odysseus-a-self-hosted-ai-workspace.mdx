@@ -1,0 +1,41 @@
+---
+title: 'Odysseus, a Self-Hosted AI Workspace'
+headline: Run the workspace on your hardware and choose where each model runs
+description: A look at Odysseus, from local model serving and side-by-side comparisons to the trade-offs of adding tools and hosted model providers.
+published_at: null
+cover_image: /images/odysseus-a-self-hosted-ai-workspace.jpg
+status: unpublished
+tags:
+  - agentic-ai
+  - software-engineering
+---
+
+What do you need beyond a local model to make it useful every day? You need somewhere to talk to it, a way to compare it with other models, and tools for the work that happens after a chat. Odysseus is an open-source workspace that bundles those pieces into an app you can host on your own hardware. The project says it runs without telemetry and supports both local and hosted model endpoints. [Odysseus project site](https://odysseus-dev.github.io/odysseus/) · [GitHub repository](https://github.com/odysseus-dev/odysseus)
+
+## Choose where the workspace and model run
+
+The workspace and the model server have separate jobs. Odysseus provides the interface, manages conversations, and gives agents access to whichever tools you enable. The model endpoint receives requests and generates replies. You can host the interface on one machine and point it at a model server on another. If you select a hosted model, the request goes to that provider even though the Odysseus interface still runs on your hardware. [Odysseus project site](https://odysseus-dev.github.io/odysseus/)
+
+![A workshop computer connects to a nearby machine and to a second location across the sea](/images/odysseus-a-self-hosted-ai-workspace-fig-1.jpg)
+
+*Where you host the workspace and where the model processes requests are separate choices.*
+
+For example, you could put Odysseus on a home server and run inference on a desktop with a GPU. That lets you keep using the workspace from a laptop while the desktop does the model work. If you also configure a hosted endpoint for occasional use, check which model is selected before sending a document or using a saved conversation.
+
+## Try the same task with two local models
+
+Odysseus includes **Cookbook** for finding, downloading, and serving models. **Compare** sends the same prompt to multiple models and displays the replies side by side. Together they give you a short path from finding a model to seeing how it handles one of your own tasks. [Odysseus README](https://github.com/odysseus-dev/odysseus#features)
+
+![A craftsperson compares two wax tablets beside a computer](/images/odysseus-a-self-hosted-ai-workspace-fig-2.jpg)
+
+*The same prompt gives you a consistent starting point for comparing models.*
+
+I would start with a public document and ask two models to summarize it with page references. Check the references against the source, note which details each answer misses, and see whether the response time feels usable on your machine. Then try a task with a different shape, such as revising a short note under a word limit. A model that handles one task well may struggle with the other.
+
+## Add tools as the work calls for them
+
+Odysseus includes a server-side browser, a research workflow that gathers and synthesizes sources, and an email assistant that can summarize messages and draft replies. It also supports MCP, a protocol for connecting external tools, and offers persistent memory and scheduled agent tasks. These features make the workspace useful when the next step involves reading a source or producing a draft outside the chat. [Odysseus project site](https://odysseus-dev.github.io/odysseus/)
+
+A small first project would be a research brief based on public material. Run the same question in plain chat and in Deep Research, then open a few cited pages and check whether they support the report. For tasks that use connected services, include those services when you trace where data goes. A local model can still ask a tool to make a request to an external service.
+
+The repository documents a Docker quick start on the `main` branch and links to setup instructions for other platforms. I would begin with one local endpoint and a task I already know how to check. That gives you a baseline for deciding whether another model, a research workflow, or a connected service will earn its place. [Odysseus Quick Start](https://github.com/odysseus-dev/odysseus#quick-start)

@@ -1,0 +1,43 @@
+---
+title: How Claude Managed Agents Keep Work Recoverable
+headline: Separate execution, orchestration, and the event history
+description: Anthropic's Managed Agents architecture shows what happens when the agent loop, sandbox, and session can fail and recover independently.
+published_at: null
+cover_image: /images/how-claude-managed-agents-keep-work-recoverable.jpg
+status: unpublished
+tags:
+  - agentic-ai
+  - software-engineering
+---
+
+What survives when an agent crashes halfway through a task? The answer depends on where it keeps the work it has done. Anthropic's original Managed Agents design put orchestration, execution, and session history in one container. The replacement gives each of those responsibilities its own interface. A replacement harness can recover the recorded history and an execution environment can be provisioned when a tool needs one. [Anthropic's engineering write-up](https://www.anthropic.com/research/managed-agents)
+
+## Decide which state has to survive
+
+A **harness** runs the loop around the model. It calls the model, routes tool requests, and records what happened. A **sandbox** executes work such as running code or editing files. The **session** stores an append-only history of events. Giving the history an independent home lets the service replace a failed harness and resume from the last recorded event. A sandbox failure surfaces to the harness as a tool error, which the model can use when deciding whether to retry. [Anthropic on separating the components](https://www.anthropic.com/research/managed-agents#decouple-the-brain-from-the-hands)
+
+![Two detachable workbenches sit next to a separate archive of event cards](/images/how-claude-managed-agents-keep-work-recoverable-fig-1.jpg)
+
+*The execution environment and the record of what happened have separate lifecycles.*
+
+Consider an agent that reads a report, computes a total, and writes the result to a shared destination. If the harness restarts after the calculation was recorded, it can recover that result from the history. If the sandbox held the only copy of a scratch file, recovering the session may still leave the file missing. The workflow needs to recreate the file from known inputs or save it somewhere durable before relying on it later.
+
+A retry can raise a separate question. If the destination accepted a write just before a crash, the event log may lack its acknowledgment. For a tool that changes external state, give retried calls the same operation identifier when the destination supports deduplication. You can also check the destination before retrying when it exposes a reliable way to identify the previous write.
+
+## Keep history available after the prompt changes
+
+Long tasks accumulate more information than a model can use in a single request. A harness may summarize older messages or omit bulky tool outputs to fit its context budget. In Managed Agents, it can also request a slice of the durable event stream. That makes it possible to recover an earlier tool result or inspect the events leading up to a decision without carrying the entire history in every prompt. [Anthropic on sessions and context](https://www.anthropic.com/research/managed-agents#the-session-is-not-claudes-context-window)
+
+![A rectangular viewfinder frames three cards on a long accordion strip of recorded events](/images/how-claude-managed-agents-keep-work-recoverable-fig-2.jpg)
+
+*The harness selects events for the current prompt while the session retains the history.*
+
+Imagine an agent that compared three documents an hour ago. Its current summary says it chose the second one, but the user asks what disqualified the first. The harness can retrieve the earlier comparison rather than ask the model to fill the gap from the summary. The mechanism still depends on having recorded the evidence and on being able to find the relevant events.
+
+## Start execution when the task needs it
+
+In the original design, every session waited for a container before inference could start. The split lets the harness begin with pending session events and provision a sandbox when execution is requested. Anthropic reports that its median time to first token fell roughly 60% and its 95th percentile fell more than 90% after the redesign. Those figures describe Anthropic's service and measure the start of a response. A task that needs a fresh sandbox still incurs setup before its tool can run. [Anthropic on scaling and latency](https://www.anthropic.com/research/managed-agents#many-brains-many-hands)
+
+The tool boundary also gives credentials a separate home. Anthropic describes keeping OAuth credentials for custom tools in a vault and using a proxy to make the external call. The sandbox runs generated code without receiving those credentials. Tool permissions still matter because the actions exposed through the proxy define what the agent can ask it to do. [Anthropic on the security boundary](https://www.anthropic.com/research/managed-agents#decouple-the-brain-from-the-hands)
+
+For a long-running workflow, I would test recovery by interrupting it at the point where an external action could have succeeded but its acknowledgment has yet to be recorded. Trace what the replacement harness can read, which files it can recover, and how it determines whether the action needs repeating. That exercise tells you whether the interfaces preserve the work your application depends on.

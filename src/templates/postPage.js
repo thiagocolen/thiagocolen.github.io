@@ -201,12 +201,6 @@ const PostPage = ({ pageContext: { article }, data }) => {
   const [lineHeight, setLineHeight] = React.useState(1);
   const [isDark, setIsDark] = React.useState(false);
 
-  React.useEffect(() => {
-    if (typeof window !== "undefined") {
-      sessionStorage.setItem("fromPost", "true");
-    }
-  }, []);
-
   // Stored preferences are read after mount, not in the useState initializer:
   // the server renders the defaults, so seeding state from localStorage would
   // make the first client render disagree with the SSR'd HTML.
@@ -306,7 +300,6 @@ const PostPage = ({ pageContext: { article }, data }) => {
         <div className="max-w-3xl mx-auto px-4 mt-8 flex justify-start select-none">
           <Link
             to="/"
-            state={{ fromPost: true }}
             className="font-head text-sm bg-white text-black border-2 border-black rounded px-4 py-2 shadow-md hover:shadow-none hover:translate-x-0.5 hover:translate-y-0.5 transition-all inline-flex items-center space-x-2"
           >
             <span>← BACK TO ARTICLES</span>

@@ -45,33 +45,39 @@ const HOME_SCHEMA = [
 
 const useSafeLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 
-const HomePage2 = ({ location, pageContext: { articlesList } }) => {
-  const [isShortAnimation, setIsShortAnimation] = useState(false);
-  const [loadState, setLoadState] = useState("loading"); // 'loading', 'active'
+const INTRO_STORAGE_KEY = "homeIntroLastSeenDay";
+let lastSeenDay;
+
+const HomePage2 = ({ pageContext: { articlesList } }) => {
+  const [introState, setIntroState] = useState("ready");
 
   useSafeLayoutEffect(() => {
-    const fromPost = location?.state?.fromPost || (typeof window !== "undefined" && sessionStorage.getItem("fromPost") === "true");
-    if (fromPost) {
-      setIsShortAnimation(true);
-      if (typeof window !== "undefined") {
-        sessionStorage.removeItem("fromPost");
-        if (window.history) {
-          window.history.replaceState({}, document.title);
-        }
-      }
-    }
-  }, [location]);
+    const now = new Date();
+    const today = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
 
-  const handleInitialize = () => {
-    setLoadState("active");
-  };
+    if (lastSeenDay === today) return;
+
+    try {
+      if (window.localStorage.getItem(INTRO_STORAGE_KEY) === today) return;
+      window.localStorage.setItem(INTRO_STORAGE_KEY, today);
+    } catch {
+      // Keep navigation working when browser storage is unavailable.
+    }
+
+    lastSeenDay = today;
+    setIntroState("showing");
+  }, []);
+
+  const showReveal = introState === "dismissed";
+  const contentClass = showReveal ? "animate-grid-fade-in" : introState === "showing" ? "opacity-0" : "";
+  const heroClass = showReveal ? "animate-brutalist-pop-slow" : introState === "showing" ? "opacity-0" : "";
 
   return (
     <>
       <Seo path="/" schema={HOME_SCHEMA} />
 
-      {loadState === "loading" && (
-        <LoadingScreen onDismiss={handleInitialize} isShort={isShortAnimation} />
+      {introState === "showing" && (
+        <LoadingScreen onDismiss={() => setIntroState("dismissed")} />
       )}
 
       {/* Fullscreen Video Background */}
@@ -83,21 +89,21 @@ const HomePage2 = ({ location, pageContext: { articlesList } }) => {
 
         {/* Typographic Hero Section holding only the Zen Message card */}
         <section className="flex flex-col items-center justify-center pb-12 text-center select-none max-w-3xl mx-auto w-full">
-          <div className={`w-full ${loadState === "active" ? "animate-brutalist-pop-slow" : "opacity-0"}`}>
-            <div className={loadState === "active" ? "animate-brutalist-float" : ""}>
+          <div className={`w-full ${heroClass}`}>
+            <div className={introState !== "showing" ? "animate-brutalist-float" : ""}>
               <ZenMessage animationClass="" />
             </div>
           </div>
         </section>
 
         {/* Article Grid Section */}
-        <div className={loadState === "active" ? "animate-grid-fade-in" : "opacity-0"}>
+        <div className={contentClass}>
           <ArticleList articles={articlesList} />
         </div>
       </Container>
       
       {/* Footer is part of the final details of the intro */}
-      <div className={loadState === "active" ? "animate-grid-fade-in" : "opacity-0"}>
+      <div className={contentClass}>
         <Footer />
       </div>
     </>

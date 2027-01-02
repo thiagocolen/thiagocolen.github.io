@@ -1,0 +1,100 @@
+---
+title: Claude Business Skills
+headline: How a folder of instructions becomes a bookkeeper, a sales assistant, or a month-end checklist
+description: >-
+  Learn what an Agent Skill is, how Claude decides when to load one, and how
+  Anthropic packages skills into business plugins such as Claude for Small
+  Business.
+published_at: null
+cover_image: /images/claude-business-skills.jpg
+status: unpublished
+tags:
+  - agentic-ai
+  - software-engineering
+  - small-business
+---
+
+What does it mean to give Claude a "business skill"? The phrase sounds like marketing, but it refers to something concrete: **a folder with a Markdown file** that tells Claude how to do one job, such as chasing overdue invoices or preparing a month-end close packet. Anthropic groups these folders into plugins for roles like finance, sales, and small-business operations. Knowing how they work tells you what you can trust a skill to do and where a person still has to step in.
+
+## A skill is a folder with a SKILL.md file
+
+Anthropic introduced Agent Skills in October 2025 and describes the simplest version as **a directory that contains a `SKILL.md` file**. [Anthropic Engineering: Equipping agents for the real world with Agent Skills](https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills) The file starts with YAML frontmatter, and two fields are required.
+
+- **`name`** uses lowercase letters, numbers, and hyphens, up to 64 characters. It cannot contain the reserved words `anthropic` or `claude`.
+- **`description`** is up to 1,024 characters and must say **what the skill does and when Claude should use it**.
+
+The rest of the file holds the instructions. A skill folder can also bundle extra Markdown references, templates, and scripts. [Claude Docs: Agent Skills overview](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview)
+
+Here is the shape of a small skill for a weekly cash note. It shows the format only; it is not one of Anthropic's published skills.
+
+```markdown
+---
+name: weekly-cash-note
+description: Summarize this week's cash in and cash out from the accounting export and flag unpaid invoices older than 30 days. Use when the owner asks for a cash update or a weekly money summary.
+---
+
+# Weekly cash note
+
+1. Ask for the reporting week and the export file if they are missing.
+2. Total payments received and bills paid for that week.
+3. List invoices unpaid for more than 30 days, oldest first.
+4. Show which rows each figure came from. Do not send anything.
+```
+
+The description does most of the routing work. If it is vague, Claude has little to go on when it decides whether the skill applies to a request.
+
+## Claude reads a skill in layers
+
+A business plugin can ship dozens of skills. Loading all of them into every conversation would fill the context window, the working memory a model has for one conversation. Anthropic's answer is **progressive disclosure**, which the engineering post calls the core design principle behind skills. [Anthropic Engineering: Agent Skills](https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills)
+
+The documentation describes three levels. [Claude Docs: Agent Skills overview](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview)
+
+| Level | What loads | When | Typical size |
+| --- | --- | --- | --- |
+| 1. Metadata | `name` and `description` | At startup, for every installed skill | About 100 tokens per skill |
+| 2. Instructions | The `SKILL.md` body | When the skill is triggered | Under 5,000 tokens |
+| 3. Resources | Bundled files and scripts | Only when needed | Nothing until accessed |
+
+![A paper tag, an open recipe card, and a crate of tools connected by arrows](/images/claude-business-skills-fig-1.jpg)
+
+*Editorial illustration of the three levels: a short label, the instructions, and resources opened only when needed.*
+
+The third level matters for business work. A script that runs a calculation adds **only its output** to the context, not its source code. That makes repeatable, exact steps like totaling a column cheaper and more predictable than asking the model to reason through them every time.
+
+## Plugins bundle skills with the tools they need
+
+A skill explains how to do a job, but many business jobs also need access to data in an accounting system, a CRM, or an inbox. In January 2026 Anthropic added plugins to Cowork, its desktop workspace for knowledge work. A plugin can **bundle skills, connectors, slash commands, and sub-agents**. Connectors link Claude to outside tools, and sub-agents are helper agents for parts of a task. Every component is file-based. [Claude: Customize Cowork with plugins](https://claude.com/resources/articles/cowork-plugins)
+
+With that launch, Anthropic open-sourced eleven plugins its own teams use. They cover productivity, enterprise search, plugin creation, sales, finance, data, legal, marketing, customer support, product management, and biology research. The source is published in the [knowledge-work-plugins repository](https://github.com/anthropics/knowledge-work-plugins). Because each plugin is a set of files, you can read the skills before installing them. Anthropic recommends using skills **only from trusted sources** and auditing them first, because a skill can include code that Claude runs. [Claude Docs: Agent Skills overview](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview)
+
+Anthropic has also published the skill format as an open standard at [agentskills.io](https://agentskills.io/). That means a skill written once is meant to work in other agent products that adopt the format. [Anthropic Engineering: Agent Skills](https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills)
+
+## Inside the Claude for Small Business plugin
+
+The Claude for Small Business plugin shows what a large business bundle looks like in practice. Anthropic describes it as putting Claude to work across the tools an owner already uses: **accounting, payments, CRM, design, contracts, email, files, and calendar**. It requires a Pro, Max, Ultra, Team, or Enterprise plan. You add it from the plugins page in Claude on the web or the desktop app, then connect tools such as QuickBooks, Xero, Stripe, Shopify, HubSpot, Gmail, or Google Drive. Microsoft 365, NetSuite, and Salesforce connectors are not included and have to be added separately. [Claude Academy: How to install the Claude for Small Business plugin](https://academy.claude.com/tutorials/how-to-install-the-claude-for-small-business-plugin)
+
+The skills fall into three groups.
+
+- **Setup.** `smb-onboard` asks about the business and connects tools. `build-connector` links tools that lack an official connector. `build-agent` turns a recurring manual task into a skill you can run by name or on a schedule.
+- **Running the business.** `/pay-the-bills` codes bills, checks cash, and lines up the payment run. `/monday-brief` produces a weekly page on cash, sales, pipeline, and calendar. `/close-month` closes the books and writes a close packet for the accountant. Smaller skills such as `invoice-chase`, `cash-flow-snapshot`, and `contract-review` handle one task each.
+- **Growing the business.** `/call-list` ranks leads to call with talking points. `proposal-builder` turns discovery notes or an RFP into a priced proposal. `review-reputation` and `social-content-engine` cover public reviews and posts.
+
+You can run a skill by typing `/` and choosing it from the list, or by describing the job in plain language and letting Claude pick one. The plugin can also be customized for a specific company, so its instructions reflect how that business actually works. [Claude Academy: Install tutorial](https://academy.claude.com/tutorials/how-to-install-the-claude-for-small-business-plugin) · [Claude Academy: Using Claude for your small business](https://academy.claude.com/tutorials/using-claude-for-your-small-business)
+
+The larger commands are chains of smaller skills. `/call-list`, for example, runs `lead-triage` to rank leads before writing talking points. Small, single-purpose skills are easier to test one at a time, and the commands combine them into a routine.
+
+## Approval stays with the owner
+
+A skill that can pay bills or email customers needs a clear stopping point. Anthropic states that the plugin's skills **tell Claude to get your approval before it sends, posts, or pays**. The same tutorial adds a caveat: your own permission settings also decide when Claude stops to ask, and some settings let it proceed without asking. It recommends setting Claude to ask first for anything involving **money or customers**. [Claude Academy: How to install the Claude for Small Business plugin](https://academy.claude.com/tutorials/how-to-install-the-claude-for-small-business-plugin)
+
+![A basket of unsent envelopes, a hand stamping one with a check mark, and an open gate letting it through](/images/claude-business-skills-fig-2.jpg)
+
+*Editorial illustration of drafts waiting for a person's approval before they leave.*
+
+In other words, the approval rule lives in two places: **in the skill's instructions and in your settings**. A skill's instructions guide the model, while a permission setting is enforced by the app. If either one is looser than you expect, a draft can go out unreviewed. Anthropic's guidance also keeps judgment with people: Claude prepares the work, but decisions about what to charge, what to sign, and what to send your accountant remain **yours and your professionals'**. [Claude Academy: Using Claude for your small business](https://academy.claude.com/tutorials/using-claude-for-your-small-business)
+
+<Callout type="tip" title="A low-risk first run">
+Start with a skill that only reads and summarizes, such as a weekly brief or a cash-flow snapshot. Check its figures against your own records before you try a skill that drafts emails or prepares payments.
+</Callout>
+
+A business skill, then, is a written procedure that Claude loads when a request matches it, backed by connectors to the tools that hold the data. Read the description to see when it will run. Read the instructions to see what it will do. Check your permission settings to see where it must stop and ask.

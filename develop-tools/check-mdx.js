@@ -57,7 +57,7 @@ for (const rel of files) {
   if (!data.headline) warnings.push("headline is empty (subtitle under the title on the post page)");
   if (!data.description) warnings.push("description is empty (blurb on article cards)");
 
-  if (/^\s*(import|export)\s/m.test(content)) {
+  if (/^\s*(import|export)\s/m.test(content.replace(/```[\s\S]*?```/g, ""))) {
     problems.push("body contains import/export — not allowed; use only components registered in src/wrapRootElement.js");
   }
 
@@ -67,7 +67,7 @@ for (const rel of files) {
   if (/^>\s*\[!(NOTE|TIP|WARNING|IMPORTANT|CAUTION)\]/im.test(prose)) problems.push("GitHub > [!NOTE] alert found — convert to <Callout>");
   if (/!\[[^\]]*\]\(image:/.test(prose)) problems.push("image placeholder ![..](image: ...) points at nothing — remove or replace");
 
-  for (const [, name] of content.matchAll(/<([A-Z][A-Za-z0-9]*)/g)) {
+  for (const [, name] of content.replace(/```[\s\S]*?```|`[^`\n]*`/g, "").matchAll(/<([A-Z][A-Za-z0-9]*)/g)) {
     if (!KNOWN_COMPONENTS.has(name)) problems.push(`unknown component <${name}> — it will fail to render`);
   }
 

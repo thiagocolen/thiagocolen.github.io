@@ -1,0 +1,92 @@
+---
+title: 'AlphaGeometry: An Olympiad-Level AI System for Geometry'
+headline: >-
+  A fast neural intuition, a slow symbolic engine, and 100 million proofs nobody
+  wrote by hand
+description: >-
+  How Google DeepMind's AlphaGeometry pairs a language model with a symbolic
+  deduction engine to solve 25 of 30 olympiad geometry problems, and why its
+  synthetic training data matters as much as the model.
+published_at: '2027-01-02T00:27:40.752Z'
+cover_image: /images/alphageometry-an-olympiad-level-ai-system-for-geometry.jpg
+status: published
+tags:
+  - machine-learning
+  - algorithms
+  - computation
+  - geometry
+---
+
+Can a machine solve a competition geometry problem the way a strong student does, and produce a proof a human can actually check? That question matters because olympiad geometry sits at an awkward spot for AI. Language models are good at suggesting plausible moves but have no built-in guarantee that a chain of reasoning is valid. Classical theorem provers are rigorous but get stuck when a proof needs a creative leap. In January 2024, Google DeepMind presented **AlphaGeometry**, a system designed to combine both sides ([DeepMind blog](https://deepmind.google/blog/alphageometry-an-olympiad-level-ai-system-for-geometry/)). The accompanying paper, *Solving olympiad geometry without human demonstrations*, was published in [Nature](https://www.nature.com/articles/s41586-023-06747-5).
+
+## The result in numbers
+
+DeepMind evaluated the system on **IMO-AG-30**, a benchmark of 30 geometry problems taken from International Mathematical Olympiads held between 2000 and 2022. According to the blog post:
+
+- AlphaGeometry solved **25 of the 30** problems within competition time limits.
+- The previous state-of-the-art approach, known as **Wu's method**, solved **10**.
+- The average IMO **gold medalist** solved **25.9** of the same problems; the reported silver and bronze averages were 22.9 and 19.3.
+
+So the claim is that the system *approaches* gold-medal level on geometry, not that it surpasses it. The scope also matters: an olympiad has six problems and typically only two are geometry, so AlphaGeometry addresses roughly one third of a full exam. It is a geometry solver, not a general olympiad contestant.
+
+## Why geometry is hard for machines
+
+Many olympiad geometry proofs depend on an **auxiliary construction**: a new point, line or circle that is not in the problem statement but makes the key relationship visible. Drawing the right extra line is often the whole insight. Once it is in place, the rest of the proof can be a long but mechanical sequence of angle chasing and similar-triangle arguments.
+
+This is where pure symbolic search struggles. The space of possible constructions is effectively unbounded, and a deduction engine has no sense of which additions are promising. The blog describes the symbolic side as "rational and explainable" but slow and inflexible on its own, which is exactly the failure mode you would expect when the search space has no natural edge.
+
+<figure><img src="/images/alphageometry-an-olympiad-level-ai-system-for-geometry-fig-1.jpg" alt="A pale pink clematis flower overlaid with a yellow triangle inscribed in a dashed circle, plus glowing white auxiliary points, lines and a small circle added on top" /><figcaption>An auxiliary construction: the extra points and lines are not in the problem, but they expose the relationship the proof needs. Illustration, not output from the system.</figcaption></figure>
+
+## Thinking fast and slow: how the two parts cooperate
+
+AlphaGeometry is a **neuro-symbolic** system: a neural language model working together with a symbolic deduction engine. DeepMind frames the split with the "thinking, fast and slow" analogy associated with Daniel Kahneman. The language model supplies fast, intuitive suggestions; the deduction engine supplies slow, deliberate, verifiable reasoning.
+
+The loop, as described in the blog, works like this:
+
+1. The symbolic engine starts from the problem's premises and derives every new statement it can.
+2. If that reaches the goal, the proof is done.
+3. If the engine runs out of new statements without reaching the goal, the language model proposes **one** auxiliary construction that it predicts will be useful.
+4. The engine resumes deduction with the enlarged diagram, and the cycle repeats.
+
+The division of labor is what makes the output trustworthy. The language model never asserts that anything is true; it only decides what to add to the picture. Every logical step in the final proof comes from the symbolic engine, and DeepMind states that each solution was checked and verified by computer. In the showcased solution to IMO 2015 Problem 3, the model contributed three constructed points and the final proof ran to 109 logical steps.
+
+## Training without human demonstrations
+
+The less flashy part of the work is where the training data came from. Human-written olympiad proofs are scarce and expensive to formalize, so DeepMind trained the language model **from scratch without any human demonstrations**.
+
+Instead, the team generated synthetic data:
+
+- They produced **one billion random diagrams** of geometric objects.
+- For each, the symbolic engine exhaustively derived relationships between the points and lines.
+- A process they call **symbolic deduction and traceback** then found proofs inside each diagram and worked backwards to identify which constructions those proofs had depended on.
+- After filtering out similar examples, the final dataset held **100 million unique examples** of varying difficulty, **nine million** of which involved added constructions.
+
+The traceback step is the clever trick. A random diagram contains many incidental points; when a derived fact turns out to depend on one of those points, that point can be relabeled as an auxiliary construction. The result is a large supply of examples that teach exactly the skill the symbolic engine lacks: which extra object to add.
+
+<figure><img src="/images/alphageometry-an-olympiad-level-ai-system-for-geometry-fig-2.jpg" alt="A field of blue and purple flowers, each overlaid with a small yellow geometric diagram, with one glowing white path tracing through several diagrams to a single highlighted point" /><figcaption>Synthetic data by traceback: from a billion random diagrams, proofs are traced backwards to the constructions they needed. Illustration, not a real data visualization.</figcaption></figure>
+
+<Callout type="note" title="Why this pattern generalizes">
+The pairing here is a generator that may be wrong and a verifier that cannot be. When a domain has a cheap, exact checker, a neural model only needs to be good at proposing, not at being correct. The synthetic-data pipeline reuses the same checker to manufacture training examples. That is a design pattern worth recognizing outside geometry.
+</Callout>
+
+## Are the proofs readable?
+
+A correct proof that no human can follow would be a weaker result. DeepMind asked Evan Chen, a math coach and former olympiad gold medalist, to evaluate a selection of the solutions. He described the output as verifiable and clean, and noted that it uses classical geometry rules with angles and similar triangles, the same tools students use. That is a direct consequence of the architecture: the proof is built from the deduction engine's rules, so it reads like traditional synthetic geometry rather than an opaque algebraic computation.
+
+## What to take away
+
+AlphaGeometry is a narrow system with a precise result: 25 of 30 olympiad geometry problems, close to the average gold medalist, with machine-verified and human-readable proofs. DeepMind released the [code and model](https://github.com/google-deepmind/alphageometry) as open source.
+
+The broader lessons are architectural rather than about geometry itself:
+
+- **Separate proposing from proving.** Let the neural model guess and let a symbolic system decide what holds.
+- **Use the verifier to create data.** If you can check answers exactly, you can often generate training examples at a scale human annotation never reaches.
+- **Read the scope carefully.** "Olympiad-level" here means olympiad-level geometry, about a third of the exam.
+
+DeepMind presents the work as a step toward AI systems that can reason across mathematical fields more generally. Whether the same recipe transfers depends on finding, in each new domain, something as dependable as a geometry deduction engine to keep the fast intuition honest.
+
+## Sources
+
+- Trieu Trinh and Thang Luong, [AlphaGeometry: An Olympiad-level AI system for geometry](https://deepmind.google/blog/alphageometry-an-olympiad-level-ai-system-for-geometry/), Google DeepMind blog, 17 January 2024.
+- Trinh, Wu, Le, He and Luong, [Solving olympiad geometry without human demonstrations](https://www.nature.com/articles/s41586-023-06747-5), *Nature*, 2024.
+- [google-deepmind/alphageometry](https://github.com/google-deepmind/alphageometry), code and model on GitHub.

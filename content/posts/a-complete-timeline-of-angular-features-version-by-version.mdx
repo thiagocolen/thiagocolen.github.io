@@ -1,0 +1,234 @@
+---
+title: A complete timeline of Angular features, version by version
+headline: >-
+  From AngularJS to Angular 22: what each major release added, changed and took
+  away
+description: >-
+  Every Angular major with its release date, the features that arrived and the
+  breaking changes that matter when you upgrade, checked against npm and the
+  official changelog.
+published_at: null
+cover_image: /images/a-complete-timeline-of-angular-features-version-by-version.jpg
+status: unpublished
+tags:
+  - angular
+  - typescript
+  - software-engineering
+---
+
+If you open an Angular codebase, the first useful question is which era it comes from. `NgModule` everywhere, `*ngIf` in templates and Zone.js triggering change detection describe one Angular. Standalone components, `@if` blocks and signals describe a very different one. This timeline shows **when each feature arrived**, so you can place a project and estimate what an upgrade involves.
+
+Dates are the publish dates of each release on npm ([`@angular/core`](https://www.npmjs.com/package/@angular/core?activeTab=versions) and [`angular`](https://www.npmjs.com/package/angular?activeTab=versions) for AngularJS). Features come from the [current changelog](https://github.com/angular/angular/blob/main/CHANGELOG.md) and the [archived changelog](https://github.com/angular/angular/blob/main/CHANGELOG_ARCHIVE.md). "Complete" here means every major line, plus the minor releases that introduced something you are likely to notice. It is not a list of every commit.
+
+## The timeline at a glance
+
+| Version | Released | What it is remembered for |
+| --- | --- | --- |
+| AngularJS 1.x | up to 1.8.3 (April 2022) | The original JavaScript framework |
+| 2 | September 2016 | The new `@angular/*` framework |
+| 4 | March 2017 | `ng-template`, new view engine |
+| 5 | November 2017 | Service worker package |
+| 6 | May 2018 | Framework, Material and CLI aligned |
+| 7 | October 2018 | Tooling and router refinements |
+| 8 | May 2019 | Removal of `@angular/http` |
+| 9 | February 2020 | Ivy |
+| 10 | June 2020 | TypeScript 3.9 and cleanup |
+| 11 | November 2020 | Stricter pipe types |
+| 12 | May 2021 | Nullish coalescing in templates |
+| 13 | November 2021 | Partial compilation package format |
+| 14 | June 2022 | Standalone components (preview), typed forms |
+| 15 | November 2022 | Directive composition, `provideHttpClient()` |
+| 16 | May 2023 | Signals |
+| 17 | November 2023 | Built-in control flow and `@defer` |
+| 18 | May 2024 | Experimental zoneless |
+| 19 | November 2024 | Standalone by default, `linkedSignal`, `resource()` |
+| 20 | May 2025 | Core reactivity stabilised |
+| 21 | November 2025 | Experimental Signal Forms |
+| 22 | June 2026 | Stable Signal Forms, `OnPush` by default |
+
+## AngularJS (1.x): the first generation
+
+AngularJS is a different framework from Angular 2 and later, with its own package. Key milestones on npm and [endoflife.date](https://endoflife.date/angularjs):
+
+- **1.0 and 1.2**: the npm entries are dated November 2013, which is when the package was published there, not necessarily when those versions first shipped.
+- **1.3** (October 2014) and **1.4** (May 2015).
+- **1.5** (February 2016): added one-way bindings for isolate scopes. The `component()` method appears in its release candidate notes. [angular.js changelog](https://github.com/angular/angular.js/blob/master/CHANGELOG.md)
+- **1.6** (December 2016), **1.7** (May 2018, the last line with scheduled breaking changes) and **1.8** (June 2020).
+- **1.8.3** (April 2022): the final release. Official support [ended in January 2022](https://docs.angularjs.org/misc/version-support-status).
+
+![A retro cartoon builder leaves an old workshop with a toolbox and walks across a bridge toward a new modular building under construction](/images/a-complete-timeline-of-angular-features-version-by-version-fig-1.jpg)
+
+*Editorial illustration: moving from AngularJS to Angular was a move to a different building, not a renovation.*
+
+## The new Angular: versions 2 to 8
+
+### Angular 2 (September 2016)
+
+The first stable release of the new framework, published as `@angular/*` packages. Its changelog entry has no feature summary, because the work was spread over the alpha, beta and release candidate entries before it. The 2.x line continued with 2.1, 2.2, 2.3 and 2.4 until December 2016. Version 2.3 added inheritance support, custom route reuse strategies and the language service for editors.
+
+### Angular 4 (March 2017)
+
+There is no Angular 3 on npm: the framework went from 2.x to 4.0.
+
+- **4.0**: `<ng-template>` replaced the deprecated `<template>`, a new view engine was enabled, and templates gained the `as` syntax.
+- **4.3** (July 2017): the new `HttpClient` API in `@angular/common/http`, with XSRF protection on by default.
+
+### Angular 5 (November 2017)
+
+Added the `@angular/service-worker` package, a watch mode for `ngc` and a `StaticInjector` that does not depend on reflection. `@angular/http` was deprecated in favour of `HttpClient`, and TypeScript 2.4 became required.
+
+### Angular 6 (May 2018)
+
+The changelog calls it the first release that unifies the Framework, Material and CLI versions. It removed support for `<template>`. Version **6.1** (July 2018) added the `KeyValuePipe`, Shadow DOM v1 support and router scroll restoration.
+
+### Angular 7 (October 2018)
+
+Added the `DoBootstrap` interface, Shadow DOM v1 and slots in Angular Elements, and a warning for navigation triggered outside the Angular zone. **7.2** let you pass `state` through the router and `routerLink`.
+
+### Angular 8 (May 2019)
+
+- Removed `@angular/http`.
+- Required a `static` flag on `@ViewChild` and `@ContentChild` (a temporary migration step).
+- Deprecated string-based `loadChildren` and the web worker platform.
+- Added APIs to help hybrid apps handle AngularJS `$location`.
+
+## The Ivy years: versions 9 to 13
+
+### Angular 9 (February 2020)
+
+Ivy, the new compiler and rendering pipeline, dominates this release. It also made `TestBed.inject` the replacement for `TestBed.get`, removed the `Renderer` type (use `Renderer2`) and dropped `<ngForm>` as a selector. **9.1** followed in March 2020 with TypeScript 3.8, right-to-left locale data and faster `ngcc`, the tool that adapted older libraries to Ivy.
+
+### Angular 10 (June 2020)
+
+A consolidation release: TypeScript 3.9 required, multiple translation files in `@angular/localize`, and packaging cleanup. **10.1** renamed the `async` test helper to `waitForAsync`.
+
+### Angular 11 (November 2020)
+
+Stricter types for `DatePipe` and number pipes, ISO week-numbering formats, Trusted Types support and the removal of `ViewEncapsulation.Native`.
+
+### Angular 12 (May 2021)
+
+- Nullish coalescing (`??`) in templates.
+- `min` and `max` form validators.
+- Partial compilation for libraries marked stable.
+- UMD bundles removed from the packages and Node 10 support dropped.
+
+**12.2** arrived in August 2021.
+
+### Angular 13 (November 2021)
+
+The Angular Package Format moved to partial compilation and ES2020 output. Test module teardown became the default, the router could report outlet activate and attach events, and `createNgModuleRef` was introduced. **13.2** deprecated `ComponentFactory` and `ComponentFactoryResolver`.
+
+## The modern Angular: versions 14 to 18
+
+### Angular 14 (June 2022)
+
+- **Standalone components, directives and pipes**, released as a [developer preview](https://angular.dev/roadmap), with `bootstrapApplication` and `loadComponent`.
+- **Strictly typed reactive forms**, plus `FormRecord` and `FormBuilder.nonNullable`.
+- Route titles with a configurable `TitleStrategy`, and providers on routes.
+- **14.1** (July 2022): `CanMatch` guards, standalone `CommonModule` directives and pipes, `inject()` options objects.
+- **14.2** (August 2022): `createApplication`, standalone router directives and TypeScript 4.8.
+
+### Angular 15 (November 2022)
+
+- Directive composition API.
+- `provideHttpClient()` with functional interceptors.
+- `NgOptimizedImage` gained automatic `srcset` and fill mode.
+- Ivy became the only rendering engine.
+- **15.2** (February 2023) added schematics to migrate to standalone and deprecated class-based guards and resolvers.
+
+### Angular 16 (May 2023)
+
+- **Signals** entered the public API, together with `rxjs-interop` and `takeUntilDestroyed`.
+- `DestroyRef`, required inputs and router data bound to component inputs.
+- Non-destructive hydration (developer preview).
+- `ngcc` removed, so View Engine libraries no longer work.
+- **16.1**: input transforms and a `fetch` backend for `HttpClient`.
+- **16.2**: `afterRender` and `afterNextRender`.
+
+### Angular 17 (November 2023)
+
+- **Built-in control flow** (`@if`, `@for`, `@switch`) and **deferrable views** (`@defer`), both as developer previews.
+- Core signal APIs marked stable.
+- View Transitions support in the router.
+- The [roadmap](https://angular.dev/roadmap) records hydration leaving developer preview and the esbuild/Vite builder becoming the default.
+- **17.1**: signal inputs. **17.2**: model inputs and signal queries. **17.3**: the `output()` function.
+
+```html
+@if (user) {
+  <h2>{{ user.name }}</h2>
+} @else {
+  <p>Please sign in.</p>
+}
+```
+
+### Angular 18 (May 2024)
+
+- Experimental zoneless change detection.
+- Fallback content for `ng-content`.
+- Event replay and internationalisation support for hydration (the latter in developer preview).
+- `redirectTo` can be a function.
+- Control flow and deferrable views became stable, as did Material 3. [Roadmap](https://angular.dev/roadmap)
+- **18.1** (July 2024): `@let` declarations in templates.
+
+## The signals era: versions 19 to 22
+
+![A retro cartoon electrician replaces a tangled web of wires around a control panel with a few neat glowing lines, each connected to exactly one lamp](/images/a-complete-timeline-of-angular-features-version-by-version-fig-2.jpg)
+
+*Editorial illustration: the recent releases move from broad change checks toward precise signal-driven updates.*
+
+### Angular 19 (November 2024)
+
+- **Standalone is the default.**
+- `linkedSignal`, `afterRenderEffect` and experimental `resource()` and `rxResource()`.
+- Incremental hydration (developer preview).
+- Input, output, model and signal query APIs marked stable.
+- **19.2** (February 2025): experimental `httpResource` and untagged template literals.
+
+### Angular 20 (May 2025)
+
+- `linkedSignal`, `toSignal` and incremental hydration stabilised.
+- Zoneless moved to developer preview.
+- `ngIf`, `ngFor` and `ngSwitch` deprecated in favour of control flow.
+- `afterRender` renamed to `afterEveryRender`; TypeScript 5.8 and newer only.
+- **20.2** (August 2025): zoneless became **stable**, native enter and leave animation instructions arrived and the animations package was deprecated.
+
+### Angular 21 (November 2025)
+
+- Experimental **Signal Forms**.
+- [Angular Aria](https://angular.dev/events/v21) in developer preview, and new Angular MCP server tools.
+- Vitest stable and the primary test runner, according to the [roadmap](https://angular.dev/roadmap).
+- Experimental Navigation API support and regular expressions in templates.
+- A migration toward zoneless by default.
+- **21.1** (January 2026): multiple matching `@switch` cases and spread syntax in templates.
+- **21.2** (February 2026): arrow functions and `instanceof` in templates, and TypeScript 6 support.
+
+### Angular 22 (June 2026)
+
+- [Signal Forms, asynchronous signals and Angular Aria are stable](https://angular.dev/events/v22).
+- Components without an explicit `changeDetection` are now **`OnPush`**. Use `ChangeDetectionStrategy.Eager` for the old behaviour.
+- The `@Service` decorator, incremental hydration on by default and `fetch` as the default HTTP backend.
+- TypeScript 6 required; `ComponentFactoryResolver` and Hammer.js integration removed.
+- **22.1** (July 2026): custom `set` for `linkedSignal` and CSS variable namespacing.
+- **22.2** (September 2026): `@boundary` blocks for error handling.
+- **22.3** (November 2026): more template diagnostics.
+
+## What this means for an upgrade
+
+Check the [release and support page](https://angular.dev/reference/releases) before planning. As of January 2027, version 22 is the active release, version 21 is in long-term support and versions 2 to 20 are no longer supported. Angular also changed its cadence: majors came every six months until version 22 and are now yearly, with version 23 expected around June 2027.
+
+<Callout type="tip" title="Upgrade one major at a time">
+Use the official [Angular Update Guide](https://angular.dev/update-guide) and run `ng update` for each major in turn. Many of the changes above ship with automatic migrations.
+</Callout>
+
+My reading of the timeline is that it has three turning points: the rewrite in version 2, the Ivy engine in version 9, and the move to standalone components and signals between versions 14 and 22. If your project predates the third one, that is where most of the learning will be.
+
+## Sources
+
+- [Angular versioning and releases](https://angular.dev/reference/releases)
+- [Angular roadmap](https://angular.dev/roadmap)
+- [Angular v21](https://angular.dev/events/v21) and [Angular v22](https://angular.dev/events/v22)
+- [Angular changelog](https://github.com/angular/angular/blob/main/CHANGELOG.md) and [archive](https://github.com/angular/angular/blob/main/CHANGELOG_ARCHIVE.md)
+- [AngularJS changelog](https://github.com/angular/angular.js/blob/master/CHANGELOG.md)
+- [AngularJS version support status](https://docs.angularjs.org/misc/version-support-status)
+- [AngularJS end-of-life dates](https://endoflife.date/angularjs)

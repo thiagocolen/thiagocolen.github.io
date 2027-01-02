@@ -1,0 +1,386 @@
+---
+title: 'Types All the Way Down: Full-Stack Next.js with tRPC'
+headline: One TypeScript codebase from the database call to the button, without a schema file or code generation
+description: A tested walkthrough of the Next.js 16 and tRPC 11 stack, including the build error Cache Components raises and where Server Actions fit instead.
+published_at: null
+cover_image: /images/types-all-the-way-down-full-stack-next-js-with-trpc.jpg
+status: unpublished
+tags:
+  - nextjs
+  - trpc
+  - typescript
+  - software-engineering
+---
+
+What happens when you rename a field on the server and forget about the component that reads it? In a typical client-and-API split, you find out at runtime. In a full-stack TypeScript app built with **Next.js** and **tRPC**, the compiler can tell you first.
+
+The short version:
+
+- **The problem:** the network boundary between browser and server erases your types.
+- **The approach:** tRPC lets the client import the *type* of your server router, so inputs and outputs are checked with no generated code.
+- **The catch:** Next.js now pushes a new caching model, Cache Components, and the tRPC setup needs one extra line to build under it.
+
+The code below was built with Next.js 16.5.3, React, tRPC 11, TanStack Query 5 and Zod 4, using `next build` with Cache Components enabled.
+
+## What is in the stack
+
+**Next.js** is a React framework that runs both your UI and your server code. Its App Router has Server Components (rendered on the server), Client Components (interactive, in the browser), Route Handlers (HTTP endpoints) and Server Actions (server functions you can call from the UI).
+
+**tRPC** is an implementation of RPC (remote procedure call: calling a server function as if it were local) [designed for TypeScript monorepos](https://trpc.io/docs/concepts). You define *procedures* on the server, group them in a *router*, and call them from the client.
+
+Around those two sit **Zod** for runtime validation and **TanStack Query** for client-side caching. [Create T3 App](https://github.com/t3-oss/create-t3-app), a popular scaffolder for this combination, lists Next.js, tRPC, Tailwind CSS, TypeScript, Prisma, Drizzle and NextAuth.js, and says plainly that it is not an all-inclusive template.
+
+```text
+Server Component --prefetch--> router --> data layer
+                                  ^
+Client Component --HTTP--> /api/trpc/[trpc]
+```
+
+![A halftone print of a tower with a window and a column of stacked discs, linked by a taut line carrying a sealed envelope](/images/types-all-the-way-down-full-stack-next-js-with-trpc-fig-1.jpg)
+
+*Editorial illustration: one contract stretched between the browser and the server.*
+
+## The server: procedures, validation and auth
+
+Install the packages listed in tRPC's [App Router setup guide](https://trpc.io/docs/client/nextjs/app-router-setup):
+
+```bash
+npm install @trpc/server @trpc/client @trpc/tanstack-react-query @tanstack/react-query@latest zod client-only server-only
+```
+
+The code imports your own files through a `~/*` path alias that points to `./src/*`.
+
+Start with the context (what every procedure can see) and two kinds of procedure.
+
+```ts
+// src/trpc/init.ts
+import { initTRPC, TRPCError } from '@trpc/server';
+
+export const createTRPCContext = async (opts: { headers: Headers }) => {
+  // Replace with your auth library's session lookup. Return null, don't throw:
+  // throwing here would break public procedures too.
+  const userId = opts.headers.get('x-demo-user'); // demo only, never trust this
+  return { userId };
+};
+
+const t = initTRPC
+  .context<Awaited<ReturnType<typeof createTRPCContext>>>()
+  .create();
+
+export const createTRPCRouter = t.router;
+export const publicProcedure = t.procedure;
+
+export const protectedProcedure = t.procedure.use(({ ctx, next }) => {
+  if (!ctx.userId) throw new TRPCError({ code: 'UNAUTHORIZED' });
+  return next({ ctx: { userId: ctx.userId } }); // now typed as string
+});
+```
+
+The middleware does two jobs: it rejects anonymous callers, and it narrows the type, so `ctx.userId` is a `string` inside every protected procedure. tRPC's [authorization guide](https://trpc.io/docs/server/authorization) uses `UNAUTHORIZED` (401) for "not signed in" and `FORBIDDEN` (403) for "signed in but not allowed".
+
+The router keeps database code in its own server-only module:
+
+```ts
+// src/server/posts.ts
+import 'server-only';
+
+// Stand-in for a database. Swap for Drizzle, Prisma or any other client.
+const posts = [{ id: 1, title: 'Hello, types', authorId: 'user_123' }];
+
+export async function listPosts() {
+  return posts;
+}
+
+export async function createPost(title: string, authorId: string) {
+  const post = { id: posts.length + 1, title, authorId };
+  posts.push(post);
+  return post;
+}
+```
+
+```ts
+// src/trpc/routers/_app.ts
+import { z } from 'zod';
+import { createPost, listPosts } from '~/server/posts';
+import { createTRPCRouter, protectedProcedure, publicProcedure } from '../init';
+
+export const appRouter = createTRPCRouter({
+  post: createTRPCRouter({
+    list: publicProcedure.query(() => listPosts()),
+    create: protectedProcedure
+      .input(z.object({ title: z.string().trim().min(3).max(120) }))
+      .mutation(({ ctx, input }) => createPost(input.title, ctx.userId)),
+  }),
+});
+
+// The only thing the browser ever imports from the server: a type.
+export type AppRouter = typeof appRouter;
+```
+
+Types disappear at runtime, so they protect you from your own mistakes, not from a hostile request. That is Zod's job. In my test, posting a one-character title returned `BAD_REQUEST` (400), and posting without a user returned `UNAUTHORIZED` (401).
+
+A Route Handler exposes the router over HTTP. Export both verbs, since queries use `GET` and mutations use `POST`:
+
+```ts
+// src/app/api/trpc/[trpc]/route.ts
+import { fetchRequestHandler } from '@trpc/server/adapters/fetch';
+import { createTRPCContext } from '~/trpc/init';
+import { appRouter } from '~/trpc/routers/_app';
+
+const handler = (req: Request) =>
+  fetchRequestHandler({
+    endpoint: '/api/trpc',
+    req,
+    router: appRouter,
+    createContext: () => createTRPCContext({ headers: req.headers }),
+  });
+
+export { handler as GET, handler as POST };
+```
+
+## The client: wiring it into React
+
+A factory gives the server and the browser the same query settings:
+
+```ts
+// src/trpc/query-client.ts
+import { defaultShouldDehydrateQuery, QueryClient } from '@tanstack/react-query';
+
+export function makeQueryClient() {
+  return new QueryClient({
+    defaultOptions: {
+      queries: { staleTime: 30 * 1000 },
+      dehydrate: {
+        // Also send queries that are still pending, so they can stream.
+        shouldDehydrateQuery: (query) =>
+          defaultShouldDehydrateQuery(query) || query.state.status === 'pending',
+        // Let Next.js see the original error and do its own redaction.
+        shouldRedactErrors: () => false,
+      },
+    },
+  });
+}
+```
+
+The provider creates typed hooks from the router's type:
+
+```tsx
+// src/trpc/client.tsx
+'use client';
+
+import type { QueryClient } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { createTRPCClient, httpBatchLink, routerType } from '@trpc/client';
+import { createTRPCContext } from '@trpc/tanstack-react-query';
+import { useState } from 'react';
+import { makeQueryClient } from './query-client';
+import type { AppRouter } from './routers/_app';
+
+export const { TRPCProvider, useTRPC } = createTRPCContext({
+  router: routerType<AppRouter>(),
+});
+
+let browserQueryClient: QueryClient | undefined;
+function getQueryClient() {
+  if (typeof window === 'undefined') return makeQueryClient();
+  return (browserQueryClient ??= makeQueryClient());
+}
+
+function getUrl() {
+  if (typeof window !== 'undefined') return '/api/trpc';
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}/api/trpc`;
+  return 'http://localhost:3000/api/trpc';
+}
+
+export function TRPCReactProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = getQueryClient();
+  const [trpcClient] = useState(() =>
+    createTRPCClient({
+      router: routerType<AppRouter>(),
+      links: [httpBatchLink({ url: getUrl() })],
+    }),
+  );
+
+  return (
+    <QueryClientProvider client={queryClient}>
+      <TRPCProvider trpcClient={trpcClient} queryClient={queryClient}>
+        {children}
+      </TRPCProvider>
+    </QueryClientProvider>
+  );
+}
+```
+
+Wrap `children` in `<TRPCReactProvider>` in `app/layout.tsx`. Server Components get their own entry point, which calls the router directly instead of going through HTTP:
+
+```tsx
+// src/trpc/server.tsx
+import 'server-only';
+import { noop } from '@tanstack/react-query';
+import {
+  createTRPCOptionsProxy,
+  unstable_createHydrateClient,
+  type TRPCQueryOptions,
+} from '@trpc/tanstack-react-query';
+import { headers } from 'next/headers';
+import { cache } from 'react';
+import { createTRPCContext } from './init';
+import { makeQueryClient } from './query-client';
+import { appRouter } from './routers/_app';
+
+export const getQueryClient = cache(makeQueryClient); // one per request
+
+export const trpc = createTRPCOptionsProxy({
+  ctx: async () => createTRPCContext({ headers: await headers() }),
+  router: appRouter,
+  queryClient: getQueryClient,
+});
+
+export const HydrateClient = unstable_createHydrateClient(getQueryClient);
+
+export function prefetch<T extends ReturnType<TRPCQueryOptions<any>>>(options: T) {
+  void getQueryClient().query(options).catch(noop);
+}
+```
+
+This helper handles ordinary queries; the official one also covers infinite queries. Note the `unstable_` prefix on `createHydrateClient`: check it when you upgrade.
+
+## The Cache Components snag
+
+[Next.js 16.4](https://nextjs.org/blog/next-16-4) recommends Cache Components for every app, enables it in new `create-next-app` projects, and says it will be the default in Next.js 17. You turn it on like this:
+
+```ts
+// next.config.ts
+import type { NextConfig } from 'next';
+
+const nextConfig: NextConfig = {
+  cacheComponents: true,
+  partialPrefetching: true,
+};
+
+export default nextConfig;
+```
+
+The page starts the query without awaiting it (`prefetch`), then streams the result to a Client Component. With Cache Components on, my first `next build` failed:
+
+```text
+Error: Route "/": Next.js encountered the unstable value `Date.now()` while prerendering.
+```
+
+A `<Suspense>` boundary alone was not enough. Calling `await connection()`, which tells Next.js that this subtree belongs to request time, fixed it:
+
+```tsx
+// src/app/page.tsx
+import { connection } from 'next/server';
+import { Suspense } from 'react';
+import { HydrateClient, prefetch, trpc } from '~/trpc/server';
+import { Posts } from './posts';
+
+async function PostsSection() {
+  // Cache Components: mark this subtree as request-time work.
+  await connection();
+  prefetch(trpc.post.list.queryOptions()); // start, don't await
+
+  return (
+    <HydrateClient>
+      <Posts />
+    </HydrateClient>
+  );
+}
+
+export default function Home() {
+  return (
+    <main>
+      <h1>Posts</h1>
+      <Suspense fallback={<p>Loading posts...</p>}>
+        <PostsSection />
+      </Suspense>
+    </main>
+  );
+}
+```
+
+The build then reported `/` as a Partial Prerender: a static shell with the post list streamed in. When I checked, neither tRPC's App Router setup guide nor its static pages guide mentioned Cache Components, so treat this as something I observed on these versions, not as official guidance.
+
+<Callout type="note" title="Caching is now explicit">
+Under Cache Components you opt in with the `'use cache'` directive, tuned with `cacheLife` and `cacheTag`. Data that must be fresh on every request should stay uncached and stream inside a Suspense boundary. See the [caching docs](https://nextjs.org/docs/app/getting-started/caching).
+</Callout>
+
+The Client Component is where the type safety pays off:
+
+```tsx
+// src/app/posts.tsx
+'use client';
+
+import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useTRPC } from '~/trpc/client';
+
+export function Posts() {
+  const trpc = useTRPC();
+  const queryClient = useQueryClient();
+  const { data: posts } = useSuspenseQuery(trpc.post.list.queryOptions());
+
+  const createPost = useMutation(
+    trpc.post.create.mutationOptions({
+      onSuccess: () => queryClient.invalidateQueries(trpc.post.list.queryFilter()),
+    }),
+  );
+
+  return (
+    <>
+      <ul>
+        {posts.map((post) => (
+          <li key={post.id}>{post.title}</li>
+        ))}
+      </ul>
+      <button
+        disabled={createPost.isPending}
+        onClick={() => createPost.mutate({ title: 'Typed all the way' })}
+      >
+        Add post
+      </button>
+      {createPost.error && <p role="alert">{createPost.error.message}</p>}
+    </>
+  );
+}
+```
+
+Rename `title` in the data layer and `post.title` here stops compiling. No schema file, no generation step. The button only succeeds once a real session supplies a user; without one it shows the `UNAUTHORIZED` error.
+
+## tRPC or Server Actions?
+
+Server Actions also give you typed calls to the server, so do you still need tRPC?
+
+![A halftone print of a small figure at a fork between a short bridge and a roundabout with several roads](/images/types-all-the-way-down-full-stack-next-js-with-trpc-fig-2.jpg)
+
+*Editorial illustration: a direct bridge for one app, a junction for many callers.*
+
+| Question | Server Actions | tRPC |
+| --- | --- | --- |
+| Setup | Built into Next.js | Router, handler, provider |
+| Validation and auth | You add them in each action (or a wrapper) | Composed into procedures |
+| Client cache updates | Next.js revalidation | TanStack Query keys |
+| Callers outside the Next.js UI | Not the intended use | The HTTP endpoint serves TypeScript clients |
+
+The security point applies to both: **every server entry point is public**. The Next.js [data security guide](https://nextjs.org/docs/app/guides/data-security) says an exported Server Action is reachable by direct `POST` request, and that a page-level authentication check does not extend to it. It recommends a dedicated Data Access Layer for new projects: a server-only module that checks authorization and returns only the fields the caller needs.
+
+The two can also be combined. tRPC has a [Server Actions integration](https://trpc.io/docs/client/nextjs/server-actions), still marked `experimental_`. Its docs suggest actions for progressive enhancement or when the client query cache does not need updating, and `useMutation` when you need cache updates or optimistic UI.
+
+My reading of these sources: start with Server Components and Server Actions when the only client is your Next.js UI and the writes are simple. Reach for tRPC when you have rich client-side data needs or a second TypeScript client, such as a mobile app in the same monorepo. If third parties or other languages must call your API, publish a documented HTTP API instead; tRPC's type sharing gives them nothing.
+
+## Before you ship
+
+- **Patch Next.js.** The [December 2026 security release](https://nextjs.org/blog/december-2026-security-release) fixed issues in 16.5.2 and 15.5.31. Use those versions or newer.
+- **Do not rely on the proxy (middleware) for authorization.** The same release says proxy bypasses will now be fixed as ordinary bugs, not vulnerabilities. Check permissions where the data is read.
+- **Replace the demo header** with a real session lookup.
+- **Keep one query client per request** on the server.
+- **Plan for Turbopack.** Next.js [announced](https://nextjs.org/blog) that version 17 removes webpack support.
+
+The appeal of this stack is not any single library. It is that one type travels from your data layer to your button. Validation and authorization still have to be written by you, and that is where the review time should go.
+
+## Sources
+
+- [Next.js 16.4](https://nextjs.org/blog/next-16-4), [Next.js 16.5](https://nextjs.org/blog/next-16-5) and the [December 2026 security release](https://nextjs.org/blog/december-2026-security-release)
+- Next.js docs: [caching](https://nextjs.org/docs/app/getting-started/caching) and [data security](https://nextjs.org/docs/app/guides/data-security)
+- tRPC docs: [App Router setup](https://trpc.io/docs/client/nextjs/app-router-setup), [Server Actions](https://trpc.io/docs/client/nextjs/server-actions), [authorization](https://trpc.io/docs/server/authorization) and [concepts](https://trpc.io/docs/concepts)
+- [create-t3-app](https://github.com/t3-oss/create-t3-app)
